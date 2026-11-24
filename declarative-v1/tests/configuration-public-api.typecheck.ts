@@ -1,7 +1,7 @@
-import type { PluginManifestV3 } from '@webtools/plugin-sdk'
-import type { PluginConfiguration } from '@webtools/plugin-sdk/manifest'
-import { connectWebTools } from '@webtools/plugin-sdk/web'
-import type { CommandInvocation } from '@webtools/plugin-sdk/node'
+import type { PluginManifestV3 } from 'webtools-plugin-sdk'
+import type { PluginConfiguration } from 'webtools-plugin-sdk/manifest'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
+import type { CommandInvocation } from 'webtools-plugin-sdk/node'
 
 const descriptor: PluginConfiguration = { schemaVersion: 1, settings: [{ key: 'count', label: 'Count', type: 'number', min: 1, max: 10, default: 2 }] }
 declare const manifest: PluginManifestV3

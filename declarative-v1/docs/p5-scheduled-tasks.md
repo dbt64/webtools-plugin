@@ -1,6 +1,6 @@
 # P5 定时任务开发指南
 
-对应 `@webtools/plugin-sdk` **1.15.1** 和包含 P5 的 **Rust 托盘宿主**。插件为 Manifest v3 的 Web 或 Node 运行时。SDK 版本与产品版本独立；仅更新 SDK 不会为旧宿主增加调度能力。
+调度 API 自 SDK **1.15.1** 提供，需要包含 P5 的 **Rust 托盘宿主**。以下示例使用 npm 上的 `webtools-plugin-sdk` 和 Manifest v3 的 Web 或 Node 运行时。SDK 版本与产品版本独立，调度实际由宿主执行。
 
 ## 声明与授权
 
@@ -23,7 +23,7 @@
 ## Web API
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 const webtools = connectWebTools()
 
 // 必须在每次页面初始化时注册；隐藏的临时页面也会执行这里。
@@ -86,7 +86,7 @@ await webtools.tasks.remove('weekday-window') // Promise<boolean>
 Node `node-command` Feature 使用现有命令处理器接收 `task`；不依赖页面事件。Node 页面 Feature 则与 Web 一样使用隐藏页面和 `onTrigger()`。
 
 ```js
-const { defineCommand } = require('@webtools/plugin-sdk/node')
+const { defineCommand } = require('webtools-plugin-sdk/node')
 module.exports = defineCommand(async ({ task, webtools, signal }) => {
   if (task) {
     await webtools.storage.set('last-task', {

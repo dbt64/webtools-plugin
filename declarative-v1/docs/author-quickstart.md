@@ -2,13 +2,7 @@
 
 [返回作者指南](author-guide.md)
 
-准备 Windows 上的 WebTools，开发环境使用 **Node.js 22.12 或更高版本**，并选择 npm 或 pnpm。首次安装模板的前端构建依赖需要联网。两个 `.tgz` 是本地开发工具，插件中心安装的是生成的 `.wtplugin`。示例假定当前目录有以下文件：
-
-```text
-artifacts/
-  create-webtools-plugin-1.16.2.tgz
-  webtools-plugin-sdk-1.16.2.tgz
-```
+准备 Windows 上的 WebTools，开发环境使用 **Node.js 22.12 或更高版本**。以下示例从 npm 安装生成器和 SDK。插件中心安装生成的 `.wtplugin`。
 
 ## 创建项目
 
@@ -17,28 +11,20 @@ artifacts/
 **npm**
 
 ```powershell
-mkdir tooling
-cd tooling
-npm init -y
-npm install --save-dev "file:../artifacts/create-webtools-plugin-1.16.2.tgz"
-npm exec -- create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager npm --yes
+npm exec --yes --package=create-webtools-plugin@1.16.3 -- create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager npm --yes
 cd notes-demo
-npm install --save-dev "@webtools/plugin-sdk@file:../../artifacts/webtools-plugin-sdk-1.16.2.tgz"
+npm install
 ```
 
 **pnpm**
 
 ```powershell
-mkdir tooling
-cd tooling
-pnpm init
-pnpm add --save-dev "file:../artifacts/create-webtools-plugin-1.16.2.tgz"
-pnpm exec create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
+pnpm create webtools-plugin@1.16.3 notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
 cd notes-demo
-pnpm add --save-dev "@webtools/plugin-sdk@file:../../artifacts/webtools-plugin-sdk-1.16.2.tgz"
+pnpm install
 ```
 
-若创建 Node 项目，改用 `--runtime node`，安装 SDK 时用 `npm install --save` 或 `pnpm add --save-prod`。因为生成的 Node preload 运行时会加载 SDK，所以打包需要把它作为生产依赖。Web 项目由 Vite 把 SDK 的 Web 入口编进前端。
+若创建 Node 项目，改用 `--runtime node`。生成器会将 SDK 声明为生产依赖，因为 Node preload 会在运行时加载它。Web 模板将 SDK 声明为开发依赖，由 Vite 把 Web 入口编进前端。使用旧本地工具包开发的项目在迁移到 npm 版本时，需要将依赖名及导入前缀 `@webtools/plugin-sdk` 改为 `webtools-plugin-sdk`。
 
 ## 打开项目并修改
 

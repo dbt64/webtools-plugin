@@ -1,6 +1,6 @@
 # WebTools 插件作者指南
 
-这份指南覆盖 WebTools Windows 宿主和配套开发工具 1.16.2。第一次做插件，先用 **Manifest v3 + Web** 创建一个无需 Node 权限的插件。需要 Node preload、原生模块或无界面命令时再选择 **v3 + Node**。维护旧的声明式页面时继续使用 **Manifest v1**。
+这份指南覆盖 WebTools Windows 宿主和配套开发工具 1.16.3。第一次做插件，先用 **Manifest v3 + Web** 创建一个无需 Node 权限的插件。需要 Node preload、原生模块或无界面命令时再选择 **v3 + Node**。维护旧的声明式页面时继续使用 **Manifest v1**。
 
 | 你要做什么 | 从哪里开始 |
 | --- | --- |

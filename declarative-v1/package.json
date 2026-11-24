@@ -1,6 +1,6 @@
 {
-  "name": "@webtools/plugin-sdk",
-  "version": "1.16.2",
+  "name": "webtools-plugin-sdk",
+  "version": "1.16.3",
   "license": "MIT",
   "description": "Public SDK and authoring tools for WebTools Manifest v1 and v3 plugins",
   "type": "module",

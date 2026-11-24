@@ -1,4 +1,4 @@
-import { connectWebTools, type WebToolsConnection, type WebToolsError } from '@webtools/plugin-sdk/web'
+import { connectWebTools, type WebToolsConnection, type WebToolsError } from 'webtools-plugin-sdk/web'
 
 const connection: WebToolsConnection = connectWebTools()
 const ready: Promise<void> = connection.ready

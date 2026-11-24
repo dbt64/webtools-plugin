@@ -6,7 +6,7 @@
 
 | 形式 | 适用场景 | 如何运行 |
 | --- | --- | --- |
-| v3 Web | 交互页面、窗口、按权限读取上下文和使用 SDK | Web 页面通过 `@webtools/plugin-sdk/web` 连接宿主 |
+| v3 Web | 交互页面、窗口、按权限读取上下文和使用 SDK | Web 页面通过 `webtools-plugin-sdk/web` 连接宿主 |
 | v3 Node | 本地 Node 代码、Node preload、无界面命令、MCP 工具 | 页面仍用 Web SDK。preload 和命令运行在宿主管理的 Node 环境 |
 | v1 | 保留或维护已经安装的声明式插件 | 宿主渲染 `pages`，派发清单中声明的 `actions` |
 

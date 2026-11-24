@@ -1,4 +1,4 @@
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 import markup from './demo.html?raw'
 
 const samples = [

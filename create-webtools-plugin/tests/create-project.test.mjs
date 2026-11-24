@@ -63,11 +63,11 @@ test('creates isolated Web and Node starters for each supported framework', asyn
         assert.equal(packageJson.scripts.pack, `webtools-plugin pack dist --out ${directory}.wtplugin --host-version 0.1.0 --project-root .`)
         assert.equal(packageJson.scripts.inspect, `webtools-plugin inspect ${directory}.wtplugin --host-version 0.1.0`)
         assert.match(readme, /pnpm run pack/u)
-        assert.match(readme, runtime === 'node' ? /pnpm add --save-prod[\s\S]*@webtools\/plugin-sdk/u : /pnpm add --save-dev[\s\S]*@webtools\/plugin-sdk/u)
+        assert.match(readme, runtime === 'node' ? /pnpm add --save-prod[\s\S]*webtools-plugin-sdk/u : /pnpm add --save-dev[\s\S]*webtools-plugin-sdk/u)
         assert.doesNotMatch(readme, /^pnpm pack$/mu)
         assert.doesNotMatch(packageJson.scripts.typecheck, /manifest\.typecheck/u)
-        assert.ok(frontendEntry.includes("import '@webtools/plugin-sdk/ui.css'"))
-        const runtimeDependencies = runtime === 'node' ? ['@webtools/plugin-sdk'] : []
+        assert.ok(frontendEntry.includes("import 'webtools-plugin-sdk/ui.css'"))
+        const runtimeDependencies = runtime === 'node' ? ['webtools-plugin-sdk'] : []
         assert.deepEqual(Object.keys(packageJson.dependencies ?? {}).sort(), runtimeDependencies, `${framework}/${runtime} runtime dependency set`)
         for (const dependency of ({ vanilla: [], vue: ['vue'], react: ['react', 'react-dom'], svelte: ['svelte'] })[framework]) {
           assert.ok(packageJson.devDependencies[dependency], `${dependency} must be a development dependency`)
@@ -79,9 +79,9 @@ test('creates isolated Web and Node starters for each supported framework', asyn
           assert.deepEqual(command.acceptedContexts, [{ type: 'text', sources: ['selected-text'] }])
           const commandModule = await import(pathToFileURL(path.join(base, 'assets', 'normalize-selection.cjs')).href)
           assert.deepEqual(commandModule.default({ context: { type: 'text', source: 'selected-text', text: '  WebTools\n  示例  ' }, signal: new AbortController().signal }), { kind: 'text', text: 'WebTools 示例' })
-          assert.equal(packageJson.devDependencies['@webtools/plugin-sdk'], undefined, 'Node preload SDK import must be shipped as a runtime dependency')
-          assert.equal(packageJson.dependencies['@webtools/plugin-sdk'], TOOLCHAIN.sdkVersion)
-        } else assert.equal(packageJson.devDependencies['@webtools/plugin-sdk'], TOOLCHAIN.sdkVersion)
+          assert.equal(packageJson.devDependencies['webtools-plugin-sdk'], undefined, 'Node preload SDK import must be shipped as a runtime dependency')
+          assert.equal(packageJson.dependencies['webtools-plugin-sdk'], TOOLCHAIN.sdkVersion)
+        } else assert.equal(packageJson.devDependencies['webtools-plugin-sdk'], TOOLCHAIN.sdkVersion)
         assert.match(entry, /id="app"/u)
         assert.match(frameworkSource, /document\.documentElement\.dataset\.framework\s*=/u)
         assert.doesNotMatch(packageJson.dependencies?.['webtools-desktop'] ?? '', /.+/u)
@@ -137,14 +137,14 @@ test('standalone create package exposes the npm create convention and works outs
   assert.deepEqual(packageJson.bin, { 'create-webtools-plugin': 'bin/create-webtools-plugin.mjs' })
   assert.deepEqual(packageJson.dependencies ?? {}, {})
   assert.match(packageReadme, /pnpm exec create-webtools-plugin/u)
-  assert.match(packageReadme, /Once the package is published[\s\S]*`pnpm create webtools-plugin`/u)
+  assert.ok(packageReadme.includes(`pnpm create webtools-plugin@${packageJson.version}`))
 
   const created = spawnSync(process.execPath, [bin, 'outside-plugin', '--framework', 'react', '--runtime', 'node', '--package-manager', 'npm', '--yes'], {
     cwd: root, encoding: 'utf8', windowsHide: true,
   })
   assert.equal(created.status, 0, created.stderr || created.stdout)
   assert.match(created.stdout, /npm run dev/)
-  assert.match(created.stdout, new RegExp(`matching @webtools/plugin-sdk ${TOOLCHAIN.sdkVersion} tarball`))
+  assert.ok(created.stdout.includes(`webtools-plugin-sdk@${TOOLCHAIN.sdkVersion}`))
   const manifest = JSON.parse(await readFile(path.join(root, 'outside-plugin', 'manifest.json'), 'utf8'))
   assert.equal(manifest.manifestVersion, 3)
   assert.equal(manifest.runtime.kind, 'node')

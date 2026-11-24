@@ -32,7 +32,7 @@ npm exec -- webtools-plugin inspect notes-demo-1.1.0.wtplugin --host-version 0.1
 
 | 现象或错误 | 优先排查 |
 | --- | --- |
-| 找不到 SDK 或生成器 | 从指南所在目录开始，核对两个本地 tgz 及相对路径。Node preload 所需 SDK 放在生产依赖 |
+| 找不到 SDK 或生成器 | 检查 npm 源能否解析 `webtools-plugin-sdk` 和 `create-webtools-plugin`。Node preload 所需 SDK 放在生产依赖 |
 | `CREATE_OUTPUT_EXISTS` / `OUTPUT_EXISTS` | 用尚不存在的项目目录名，或为归档使用新的文件名 |
 | `INVALID_FIELD` / `INVENTORY_MISMATCH` | 核对 Schema、Feature 的入口文件及 `dist` 中文件清单，清楚区分源码目录和构建输出 |
 | `INCOMPATIBLE_PLUGIN` / `NATIVE_ABI_MISMATCH` | 确认 Manifest/API、最低宿主、Windows 架构及 Electron ABI。纯 JavaScript 插件无需填写原生 ABI |

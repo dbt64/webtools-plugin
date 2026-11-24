@@ -2,7 +2,13 @@
 
 中文入口：[WebTools 插件作者指南](docs/author-guide.md)，包含从创建到发布的操作步骤和完整 API 导航。
 
-This standalone local SDK supports declarative Manifest v1 authoring, bounded Manifest v2 preflight, and production Web/Node Manifest v3 authoring and deterministic `.wtplugin` packing. Runtime v3 packing materializes the production dependency graph from npm or pnpm `node_modules`, including nested and scoped packages, native addons, and declared helper resources. SDK validation is author feedback only; the installed Electron Main remains the install-time authority. The package is distributed as a local `.tgz` and is not published to npm or a plugin marketplace.
+This standalone SDK supports declarative Manifest v1 authoring, bounded Manifest v2 preflight, production Web/Node Manifest v3 authoring, and deterministic `.wtplugin` packing. Runtime v3 packing materializes the production dependency graph from npm or pnpm `node_modules`, including nested and scoped packages, native addons, and declared helper resources. WebTools validates the `.wtplugin` again at installation.
+
+```sh
+npm install --save-dev webtools-plugin-sdk@1.16.3
+```
+
+Install the SDK as a production dependency for Node plugins that import it at runtime. Local SDK tarballs are also supported.
 
 ## Typed configuration (introduced in SDK 1.5.0)
 
@@ -12,7 +18,7 @@ Web plugins use `connectWebTools().config.get()` and `.config.set(key, value)`. 
 
 Manager can edit an installed, disabled plugin without starting its runtime or granting runtime access. Existing v3 packages without a descriptor remain loadable, with config capabilities unavailable. v1 settings/data are retained independently. Schema/value incompatibility preserves the old file; explicit Manager reset confirms recovery and saves one latest raw-byte backup. Default reads do not create files. The Host install-time package validator remains final authority.
 
-The package version is recorded in `package.json`; build the matching local tarball for that version. It is not published to npm or a plugin marketplace. See the bundled [P4 API guide](docs/p4-api-guide.md) for lifecycle, window and desktop API examples, and the [plugin storage guide](docs/plugin-storage-guide.md) for JSON data, files, backups, permissions, and retention rules.
+See the bundled [P4 API guide](docs/p4-api-guide.md) for lifecycle, window and desktop API examples, and the [plugin storage guide](docs/plugin-storage-guide.md) for JSON data, files, backups, permissions, and retention rules.
 
 ### Per-Feature global shortcut (1.12.0)
 
@@ -27,7 +33,7 @@ This is a read-only API for the active Feature. Plugins cannot register global s
 
 ## Optional Web theme and UI styles
 
-Manifest v3 Web plugins can import `@webtools/plugin-sdk/theme.css` for only the Host's Phase 6F-4E color tokens, or `@webtools/plugin-sdk/ui.css` for those tokens plus optional CSS-only layout and control classes. The UI stylesheet has no framework or JavaScript dependency and works with Vanilla, Vue, React, and Svelte. It includes container, button, input, switch, list, tag, menu, tooltip, loading, empty, and error styles. Authors can override its CSS variables/classes or remove the import and keep fully plugin-owned styling. Host injection remains limited to the fixed theme token contract. Manifest v1 declarative pages use Host-rendered UI and do not consume these stylesheets.
+Manifest v3 Web plugins can import `webtools-plugin-sdk/theme.css` for only the Host's Phase 6F-4E color tokens, or `webtools-plugin-sdk/ui.css` for those tokens plus optional CSS-only layout and control classes. The UI stylesheet has no framework or JavaScript dependency and works with Vanilla, Vue, React, and Svelte. It includes container, button, input, switch, list, tag, menu, tooltip, loading, empty, and error styles. Authors can override its CSS variables/classes or remove the import and keep fully plugin-owned styling. Host injection remains limited to the fixed theme token contract. Manifest v1 declarative pages use Host-rendered UI and do not consume these stylesheets.
 
 From the tooling project that has the tarball installed:
 
@@ -39,7 +45,7 @@ pnpm exec webtools-plugin create basic-plugin --host-version 0.1.0
 Then, from `basic-plugin/`, install the same local SDK tarball and use the generated scripts:
 
 ```powershell
-pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.16.2.tgz
+pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.16.3.tgz
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run validate
@@ -58,7 +64,7 @@ Manifest v1 packages support fixed declarative page blocks. Manifest v2 Web plug
 Web Features can temporarily show a host-owned search field above their page and publish matching results into the same host surface. The host owns text input, Chinese IME composition, arrow-key navigation, Enter/click selection, and Esc behavior; the plugin supplies query-specific results and handles the selected item. Showing the input hides the plugin page while search is active; hiding it or pressing Esc returns to the existing page.
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 
 const webtools = connectWebTools()
 await webtools.ready
@@ -102,16 +108,16 @@ For a standard Web plugin, declare `runtime: { "kind": "web" }`, each HTML featu
 
 The host validator verifies the exact archive inventory, package identity/version, native PE architecture, ABI declaration, and package hash again at install. A Node plugin install/update is a local-code trust decision. Files such as `.node`, `.exe`, `.dll`, helper binaries, and resources are packaged as declared files; installation never executes them. A Node preload can use standard `node:` modules and `child_process`, but this is not an OS sandbox against other files visible to the same Windows user. ESM-only runtime dependencies should be loaded with `await import('package')` from the CommonJS preload entry.
 
-Manifest v3 does not declare `network.mode`, `network.domains`, or WASM execution requirements. Browser networking follows Chromium CORS/TLS; localStorage/IndexedDB use a persistent plugin-isolated Session; Workers and WASM are standard runtime features. `process.env.WEBTOOLS_PLUGIN_DATA` identifies the stable plugin-local data folder for Node preloads. The existing `@webtools/plugin-sdk/web` bridge remains the typed API for context, PluginStore, Shared AI, and clipboard; it never returns provider credentials or Manager IPC authority.
+Manifest v3 does not declare `network.mode`, `network.domains`, or WASM execution requirements. Browser networking follows Chromium CORS/TLS; localStorage/IndexedDB use a persistent plugin-isolated Session; Workers and WASM are standard runtime features. `process.env.WEBTOOLS_PLUGIN_DATA` identifies the stable plugin-local data folder for Node preloads. The existing `webtools-plugin-sdk/web` bridge remains the typed API for context, PluginStore, Shared AI, and clipboard; it never returns provider credentials or Manager IPC authority.
 
 See the complete author setup, CLI reference, manifest contract, troubleshooting, and manual install steps in [the plugin development guide](../../../docs/plugin-development.md).
 
 ## Browser connection entry
 
-`@webtools/plugin-sdk/web` is a browser-only entry for the isolated Web Plugin runtime. It provides readiness, runtime-close notification and four typed capability families:
+`webtools-plugin-sdk/web` is a browser-only entry for the isolated Web Plugin runtime. It provides readiness, runtime-close notification and four typed capability families:
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 
 const webtools = connectWebTools()
 await webtools.ready
@@ -142,6 +148,6 @@ The browser client adds `lifecycle.ready`, `onInitialize`, `onEnter`, `onShow`, 
 
 P5 浏览器与媒体工作流接口、场景及资源行为：[使用指南](docs/p5-browser-media.md)。SDK 1.15.0 需要配套新版宿主。
 
-## Toolchain compatibility (SDK 1.16.2)
+## Toolchain compatibility (SDK 1.16.3)
 
-Use the matching create-webtools-plugin 1.16.2 tarball and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.
+Use the matching `create-webtools-plugin@1.16.3` and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.

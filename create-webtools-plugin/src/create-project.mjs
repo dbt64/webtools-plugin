@@ -28,7 +28,7 @@ function frameworkSource(framework, nodeRuntime) {
   if (framework === 'vue') return {
     files: {
       'web/src/main.ts': `import { createApp } from 'vue'\nimport App from './App.vue'\nimport './style.css'\n\ncreateApp(App).mount('#app')\n`,
-      'web/src/App.vue': `<script setup lang="ts">\nimport { onMounted, ref } from 'vue'\nimport { connectWebTools } from '@webtools/plugin-sdk/web'\n\nconst status = ref('Connecting to WebTools…')\nonMounted(async () => {\n  try { await connectWebTools().ready; document.documentElement.dataset.framework = 'vue'; status.value = 'WebTools API ready'${nodeSample} }\n  catch { status.value = 'Standalone preview' }\n})\n</script>\n\n<template><div class="wt-container"><header class="wt-stack"><p class="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 class="wt-title">Hello from Vue</h1><span class="wt-tag">{{ status }}</span></header></div></template>\n`,
+      'web/src/App.vue': `<script setup lang="ts">\nimport { onMounted, ref } from 'vue'\nimport { connectWebTools } from 'webtools-plugin-sdk/web'\n\nconst status = ref('Connecting to WebTools…')\nonMounted(async () => {\n  try { await connectWebTools().ready; document.documentElement.dataset.framework = 'vue'; status.value = 'WebTools API ready'${nodeSample} }\n  catch { status.value = 'Standalone preview' }\n})\n</script>\n\n<template><div class="wt-container"><header class="wt-stack"><p class="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 class="wt-title">Hello from Vue</h1><span class="wt-tag">{{ status }}</span></header></div></template>\n`,
     },
     plugin: "import vue from '@vitejs/plugin-vue'\n",
     plugins: 'plugins: [vue()],',
@@ -38,7 +38,7 @@ function frameworkSource(framework, nodeRuntime) {
   }
   if (framework === 'react') return {
     files: {
-      'web/src/main.tsx': `import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport { connectWebTools } from '@webtools/plugin-sdk/web'\nimport './style.css'\n\nfunction App() {\n  const [status, setStatus] = React.useState('Connecting to WebTools…')\n  React.useEffect(() => { connectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'react'; setStatus('WebTools API ready'${nodeSample}) }, () => setStatus('Standalone preview')) }, [])\n  return <main className="wt-container"><header className="wt-stack"><p className="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 className="wt-title">Hello from React</h1><span className="wt-tag">{status}</span></header><section className="wt-card wt-stack"><p className="wt-copy starter-note">Use the optional SDK styles as a starting point. Override the CSS locally or remove the import whenever your plugin needs a different design.</p><label className="wt-field"><span className="wt-label">Example input</span><input className="wt-input" type="text" placeholder="Type something…" /></label><div className="starter-actions"><button className="wt-button wt-button-primary" type="button">Primary action</button><button className="wt-button" type="button">Secondary action</button></div></section></main>\n}\n\ncreateRoot(document.getElementById('app')!).render(<App />)\n`,
+      'web/src/main.tsx': `import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport { connectWebTools } from 'webtools-plugin-sdk/web'\nimport './style.css'\n\nfunction App() {\n  const [status, setStatus] = React.useState('Connecting to WebTools…')\n  React.useEffect(() => { connectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'react'; setStatus('WebTools API ready'${nodeSample}) }, () => setStatus('Standalone preview')) }, [])\n  return <main className="wt-container"><header className="wt-stack"><p className="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 className="wt-title">Hello from React</h1><span className="wt-tag">{status}</span></header><section className="wt-card wt-stack"><p className="wt-copy starter-note">Use the optional SDK styles as a starting point. Override the CSS locally or remove the import whenever your plugin needs a different design.</p><label className="wt-field"><span className="wt-label">Example input</span><input className="wt-input" type="text" placeholder="Type something…" /></label><div className="starter-actions"><button className="wt-button wt-button-primary" type="button">Primary action</button><button className="wt-button" type="button">Secondary action</button></div></section></main>\n}\n\ncreateRoot(document.getElementById('app')!).render(<App />)\n`,
     },
     plugin: "import react from '@vitejs/plugin-react'\n",
     plugins: 'plugins: [react()],',
@@ -49,7 +49,7 @@ function frameworkSource(framework, nodeRuntime) {
   if (framework === 'svelte') return {
     files: {
       'web/src/main.ts': `import { mount } from 'svelte'\nimport App from './App.svelte'\nimport './style.css'\n\nmount(App, { target: document.getElementById('app')! })\n`,
-      'web/src/App.svelte': `<script lang="ts">\n  import { onMount } from 'svelte'\n  import { connectWebTools } from '@webtools/plugin-sdk/web'\n  let status = $state('Connecting to WebTools…')\n  onMount(() => { connectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'svelte'; status = 'WebTools API ready'${nodeSample} }, () => status = 'Standalone preview') })\n</script>\n\n<div class="wt-container"><header class="wt-stack"><p class="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 class="wt-title">Hello from Svelte</h1><span class="wt-tag">{status}</span></header></div>\n`,
+      'web/src/App.svelte': `<script lang="ts">\n  import { onMount } from 'svelte'\n  import { connectWebTools } from 'webtools-plugin-sdk/web'\n  let status = $state('Connecting to WebTools…')\n  onMount(() => { connectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'svelte'; status = 'WebTools API ready'${nodeSample} }, () => status = 'Standalone preview') })\n</script>\n\n<div class="wt-container"><header class="wt-stack"><p class="wt-eyebrow">WEBTOOLS PLUGIN</p><h1 class="wt-title">Hello from Svelte</h1><span class="wt-tag">{status}</span></header></div>\n`,
     },
     plugin: "import { svelte } from '@sveltejs/vite-plugin-svelte'\n",
     plugins: 'plugins: [svelte()],',
@@ -59,7 +59,7 @@ function frameworkSource(framework, nodeRuntime) {
   }
   return {
     files: {
-      'web/src/main.ts': `import { connectWebTools } from '@webtools/plugin-sdk/web'\nimport './style.css'\n\nconst status = document.querySelector<HTMLElement>('#status')!\nconnectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'vanilla'; status.textContent = 'WebTools API ready'${nodeSample} }, () => { status.textContent = 'Standalone preview' })\n`,
+      'web/src/main.ts': `import { connectWebTools } from 'webtools-plugin-sdk/web'\nimport './style.css'\n\nconst status = document.querySelector<HTMLElement>('#status')!\nconnectWebTools().ready.then(() => { document.documentElement.dataset.framework = 'vanilla'; status.textContent = 'WebTools API ready'${nodeSample} }, () => { status.textContent = 'Standalone preview' })\n`,
     },
     plugin: '',
     plugins: '',
@@ -76,7 +76,7 @@ function filesFor({ name, id, displayName, framework, runtime, packageManager })
     if (/^web\/src\/main\.(?:ts|tsx)$/u.test(relativePath)) {
       view.files[relativePath] = contents.replace(
         "import './style.css'\n",
-        "import '@webtools/plugin-sdk/ui.css'\nimport './style.css'\n",
+        "import 'webtools-plugin-sdk/ui.css'\nimport './style.css'\n",
       )
     }
   }
@@ -125,11 +125,11 @@ function filesFor({ name, id, displayName, framework, runtime, packageManager })
     : framework === 'svelte' ? 'svelte-check --tsconfig ./tsconfig.web.json'
       : 'tsc --noEmit -p tsconfig.web.json'
   const sdkInstall = packageManager === 'pnpm'
-    ? `pnpm add ${node ? '--save-prod' : '--save-dev'} "@webtools/plugin-sdk@file:<path-to-webtools-plugin-sdk-${SDK_VERSION}.tgz>"`
-    : `npm install ${node ? '--save' : '--save-dev'} "@webtools/plugin-sdk@file:<path-to-webtools-plugin-sdk-${SDK_VERSION}.tgz>"`
+    ? `pnpm add ${node ? '--save-prod' : '--save-dev'} webtools-plugin-sdk@${SDK_VERSION}`
+    : `npm install ${node ? '--save' : '--save-dev'} webtools-plugin-sdk@${SDK_VERSION}`
   const authorCommands = packageManager === 'pnpm'
-    ? `${sdkInstall}\npnpm install\npnpm dev\npnpm build\npnpm validate\npnpm run pack`
-    : `${sdkInstall}\nnpm install\nnpm run dev\nnpm run build\nnpm run validate\nnpm run pack`
+    ? `${sdkInstall}\npnpm dev\npnpm build\npnpm validate\npnpm run pack`
+    : `${sdkInstall}\nnpm run dev\nnpm run build\nnpm run validate\nnpm run pack`
   const scripts = {
     dev: 'webtools-plugin dev',
     build: 'webtools-plugin build',
@@ -139,9 +139,9 @@ function filesFor({ name, id, displayName, framework, runtime, packageManager })
     inspect: `webtools-plugin inspect ${name}.wtplugin --host-version ${TOOLCHAIN.productVersion}`,
   }
   const sdkDependency = SDK_VERSION
-  const dependencies = node ? { '@webtools/plugin-sdk': sdkDependency } : {}
+  const dependencies = node ? { 'webtools-plugin-sdk': sdkDependency } : {}
   const devDeps = {
-    ...(!node ? { '@webtools/plugin-sdk': sdkDependency } : {}),
+    ...(!node ? { 'webtools-plugin-sdk': sdkDependency } : {}),
     '@types/node': '^24.19.1',
     typescript: '~5.9.2',
     vite: '^7.3.6',
@@ -163,7 +163,7 @@ function filesFor({ name, id, displayName, framework, runtime, packageManager })
     'web/src/demo.ts': starterFile('demo.ts'),
     '.gitignore': 'node_modules/\ndist/\n.webtools/\n*.wtplugin\n',
   }
-  files['README.md'] += '\n## Optional theme and UI styles\n\nThe Web starter imports `@webtools/plugin-sdk/ui.css`, a framework-free stylesheet with Host theme tokens and optional CSS classes for common controls and states. The import is ordinary plugin CSS: override it from `web/src/style.css` or remove it if you want to own all styling. For only the color tokens, import `@webtools/plugin-sdk/theme.css` instead.\n'
+  files['README.md'] += '\n## Optional theme and UI styles\n\nThe Web starter imports `webtools-plugin-sdk/ui.css`, a framework-free stylesheet with Host theme tokens and optional CSS classes for common controls and states. The import is ordinary plugin CSS: override it from `web/src/style.css` or remove it if you want to own all styling. For only the color tokens, import `webtools-plugin-sdk/theme.css` instead.\n'
   files['README.md'] += '\n## Run the examples in WebTools\n\n- Open **Home** from plugin management. Click **打开宿主子输入**, type **文件** or **window**, and press Enter on a result. These results are local sample data.\n- Select one or more files in Explorer and open **查看选中文件** from Super Panel. Only the paths from the current invocation are displayed.\n- In Home, click **打开子窗口** and send a message back to the main window. Close it using **关闭子窗口**. The Host asks for `plugin.window.manage` at installation.\n'
   if (node) files['README.md'] += '- Select text in Notepad, call up Super Panel and choose **整理选中文字**. The result appears in Super Panel and repeated whitespace becomes a single space. Its implementation is in `assets/normalize-selection.cjs`. A Web starter does not declare Node commands.\n'
   files['README.md'] += `\n## Version and runtime compatibility\n\nDevelopment Node: ${TOOLCHAIN.developmentNode}. SDK and generator: ${SDK_VERSION}. Tested Host: ${TOOLCHAIN.productVersion}, Electron ${TOOLCHAIN.electronVersion}, ${TOOLCHAIN.platform}/${TOOLCHAIN.architecture}. See webtools-toolchain.json for the target snapshot. Manifest v3, Plugin API major 1 and wtplugin format 1 are independent of these package versions. Pure JavaScript Node plugins omit nodeAbi; if you add a native .node module, rebuild it for the Host Electron ABI ${TOOLCHAIN.nodeAbi} and declare compatibility.nodeAbi. Your development Node ABI is not the Host ABI. Install/update still checks manifest compatibility and asks for permissions.\n`
@@ -171,8 +171,8 @@ function filesFor({ name, id, displayName, framework, runtime, packageManager })
   if (node) {
     files['preload/package.json'] = json({ type: 'commonjs' })
     files['tsconfig.preload.json'] = json({ compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true, skipLibCheck: true, types: ['node'], outDir: 'dist/preload', rootDir: 'preload', esModuleInterop: true }, include: ['preload/**/*.ts'] })
-    files['preload/index.ts'] = `import { readFileSync, writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nimport { getPluginPaths } from '@webtools/plugin-sdk/node'\n\ndeclare const __dirname: string\ndeclare function require(id: string): { contextBridge: { exposeInMainWorld(key: string, value: unknown): void } }\nconst { contextBridge } = require('electron')\nconst paths = getPluginPaths(__dirname)\nconst countFile = join(paths.localDataDirectory, 'launch-count.json')\nlet count = 0\ntry { count = Number(JSON.parse(readFileSync(countFile, 'utf8')).count) || 0 } catch {}\ncount += 1\nwriteFileSync(countFile, JSON.stringify({ count }), 'utf8')\ncontextBridge.exposeInMainWorld('pluginSample', {\n  runtime: 'node',\n  count,\n  readResource(name: string) { return readFileSync(join(paths.packageDirectory, 'resources', name), 'utf8') },\n})\n`
-    files['preload/index.ts'] = `import { readFileSync, writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nimport { getPluginPaths } from '@webtools/plugin-sdk/node'\n\ndeclare const __dirname: string\ndeclare function require(id: string): { contextBridge: { exposeInMainWorld(key: string, value: unknown): void } }\nconst { contextBridge } = require('electron')\nconst paths = getPluginPaths(__dirname)\nconst countFile = join(paths.localDataDirectory, 'launch-count.json')\nlet count = 0\ntry { count = Number(JSON.parse(readFileSync(countFile, 'utf8')).count) || 0 } catch {}\ncount += 1\nwriteFileSync(countFile, JSON.stringify({ count }), 'utf8')\ncontextBridge.exposeInMainWorld('pluginSample', {\n  runtime: 'node',\n  count,\n  readExample() { return readFileSync(join(paths.packageDirectory, 'resources', 'example.txt'), 'utf8').trim() },\n})\n`
+    files['preload/index.ts'] = `import { readFileSync, writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nimport { getPluginPaths } from 'webtools-plugin-sdk/node'\n\ndeclare const __dirname: string\ndeclare function require(id: string): { contextBridge: { exposeInMainWorld(key: string, value: unknown): void } }\nconst { contextBridge } = require('electron')\nconst paths = getPluginPaths(__dirname)\nconst countFile = join(paths.localDataDirectory, 'launch-count.json')\nlet count = 0\ntry { count = Number(JSON.parse(readFileSync(countFile, 'utf8')).count) || 0 } catch {}\ncount += 1\nwriteFileSync(countFile, JSON.stringify({ count }), 'utf8')\ncontextBridge.exposeInMainWorld('pluginSample', {\n  runtime: 'node',\n  count,\n  readResource(name: string) { return readFileSync(join(paths.packageDirectory, 'resources', name), 'utf8') },\n})\n`
+    files['preload/index.ts'] = `import { readFileSync, writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nimport { getPluginPaths } from 'webtools-plugin-sdk/node'\n\ndeclare const __dirname: string\ndeclare function require(id: string): { contextBridge: { exposeInMainWorld(key: string, value: unknown): void } }\nconst { contextBridge } = require('electron')\nconst paths = getPluginPaths(__dirname)\nconst countFile = join(paths.localDataDirectory, 'launch-count.json')\nlet count = 0\ntry { count = Number(JSON.parse(readFileSync(countFile, 'utf8')).count) || 0 } catch {}\ncount += 1\nwriteFileSync(countFile, JSON.stringify({ count }), 'utf8')\ncontextBridge.exposeInMainWorld('pluginSample', {\n  runtime: 'node',\n  count,\n  readExample() { return readFileSync(join(paths.packageDirectory, 'resources', 'example.txt'), 'utf8').trim() },\n})\n`
     files['web/src/plugin-api.d.ts'] = `export {}\n\ndeclare global {\n  interface Window {\n    readonly pluginSample: {\n      readonly runtime: 'node'\n      readonly count: number\n      readExample(): string\n    }\n  }\n}\n`
     files['assets/example.txt'] = 'This text came from the Node plugin package resources.\n'
     files['assets/normalize-selection.cjs'] = starterFile('normalize-selection.cjs')

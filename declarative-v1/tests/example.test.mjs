@@ -15,7 +15,7 @@ test('private-notes is a valid non-executable third-party storage example', asyn
   const manifest = JSON.parse(await readFile(path.join(exampleDir, 'manifest.json'), 'utf8'))
   assert.deepEqual(manifest, typedManifest)
   const typeSource = await readFile(path.join(exampleDir, 'manifest.typecheck.ts'), 'utf8')
-  assert.ok(typeSource.includes("from '@webtools/plugin-sdk'"))
+  assert.ok(typeSource.includes("from 'webtools-plugin-sdk'"))
   assert.doesNotMatch(typeSource, /plugin-sdk\/declarative-v1\/types/)
   assert.equal(manifest.id, 'org.example.webtools.private-notes')
   assert.deepEqual(manifest.requestedCapabilities, ['manager.page', 'plugin.storage.read', 'plugin.storage.write'])

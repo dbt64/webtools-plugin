@@ -4,10 +4,10 @@
 
 ## 连接和权限
 
-Web 插件页面从 `@webtools/plugin-sdk/web` 导入 `connectWebTools`，等待连接后使用接口：
+Web 插件页面从 `webtools-plugin-sdk/web` 导入 `connectWebTools`，等待连接后使用接口：
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 
 const host = connectWebTools()
 await host.ready
@@ -88,4 +88,4 @@ if (host.windows) {
 
 用户可在插件管理中为某个 Feature 设置全局快捷键；插件通过 `host.shortcuts.current()` 读取当前 Feature 的绑定或 `null`，不能通过这个接口自行注册快捷键。用户可选择是否带入选区；不匹配的选区不会作为其他类型传入插件。一个功能可以声明多种 `acceptedContexts`，不必为每种内容绑定一个按键。截图工具里的位图选区与图片文件路径不同，当前快捷键入口不保证接收位图。
 
-旧 SDK 页面不需要订阅新生命周期事件才能使用已有接口；旧配置缺少快捷键选区选项时默认为关闭。Manifest v1 继续走原有声明式兼容路径；Manifest v2 已退役，需重新打包为 v3。新接口不能凭插件 SDK 自行补进旧宿主，使用新能力时应部署支持该能力的配套宿主，并按实际授权处理不可用情况。Node 无界面命令使用 `@webtools/plugin-sdk/node` 的 `defineCommand` 和 `invocation.webtools`，其接口集合不同于 Web 页面，不应假定存在 `host.windows` 或全部桌面 API。
+旧 SDK 页面不需要订阅新生命周期事件才能使用已有接口；旧配置缺少快捷键选区选项时默认为关闭。Manifest v1 继续走原有声明式兼容路径；Manifest v2 已退役，需重新打包为 v3。新接口不能凭插件 SDK 自行补进旧宿主，使用新能力时应部署支持该能力的配套宿主，并按实际授权处理不可用情况。Node 无界面命令使用 `webtools-plugin-sdk/node` 的 `defineCommand` 和 `invocation.webtools`，其接口集合不同于 Web 页面，不应假定存在 `host.windows` 或全部桌面 API。

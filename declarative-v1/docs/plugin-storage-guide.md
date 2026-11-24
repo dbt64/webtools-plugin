@@ -21,7 +21,7 @@ Manifest v3 插件可以通过 SDK 在 WebTools 管理的插件命名空间中�
 ## Web 插件：JSON 键值数据
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 
 const webtools = connectWebTools()
 await webtools.ready
@@ -65,7 +65,7 @@ Node Command 可通过 `invocation.webtools.storage` 使用同一套 JSON、文�
 Node preload 还可以用 `getPluginPaths()` 取得包资源目录和稳定的插件本地数据目录：
 
 ```js
-const { getPluginPaths } = require('@webtools/plugin-sdk/node')
+const { getPluginPaths } = require('webtools-plugin-sdk/node')
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 

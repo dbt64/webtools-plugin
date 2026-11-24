@@ -1,6 +1,6 @@
 # Selected Text Actions
 
-Optional real Manifest v3 Node Command example. It uses only the public `@webtools/plugin-sdk/node` entry and the existing `external.open` capability; it is not installed automatically. The build bundles each command and its public SDK adapter into `assets/` before the official SDK builds and packs it. An installed plugin has no access to the author's `node_modules`.
+Optional real Manifest v3 Node Command example. It uses only the public `webtools-plugin-sdk/node` entry and the existing `external.open` capability; it is not installed automatically. The build bundles each command and its public SDK adapter into `assets/` before the official SDK builds and packs it. An installed plugin has no access to the author's `node_modules`.
 
 - **搜索选中文字** accepts ordinary selected text, including Chinese/mixed text, and opens a Bing HTTPS search after the user clicks it. The exact selection is URL-encoded into the query. Bing receives that query through the browser; capture/discovery alone sends nothing.
 - **打开选中链接** appears for the Host's bounded `http-url` content rule. Clicking it opens the selected HTTP(S) URL in the system browser. The original context is unchanged; only outer whitespace is removed for opening.
@@ -12,7 +12,7 @@ Install permission and a current explicit activation are required. Each invocati
 Copy this directory outside the WebTools checkout, for example under `D:\workspace\webtoolstest`. Create the SDK 1.9.0 tarball from the reviewed SDK package, then install that exact local file:
 
 ```powershell
-pnpm add --save-exact "@webtools/plugin-sdk@file:D:/path/to/webtools-plugin-sdk-1.9.0.tgz"
+pnpm add --save-exact webtools-plugin-sdk@1.16.3
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm run validate

@@ -22,7 +22,7 @@ import {
   type PluginPackResultV1,
   type PluginPackResultV3,
   type PluginValidationResultV1,
-} from '@webtools/plugin-sdk'
+} from 'webtools-plugin-sdk'
 
 const sourceResult: Promise<PluginValidationResultV1> = validatePluginSourceV1('./plugin', '0.1.0')
 const archiveResult: Promise<PluginArchiveSummaryV1> = validatePluginArchiveV1(new Uint8Array(), '0.1.0')

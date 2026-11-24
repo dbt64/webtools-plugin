@@ -93,7 +93,7 @@ const diagnostics = {
   },
   NATIVE_ABI_MISMATCH: {
     message: 'A native addon targets a different Node ABI than the current WebTools Electron runtime.',
-    suggestion: 'Rebuild the addon for the Node ABI in @webtools/plugin-sdk/runtime-target.json, then rerun build and pack.',
+    suggestion: 'Rebuild the addon for the Node ABI in webtools-plugin-sdk/runtime-target.json, then rerun build and pack.',
   },
   NATIVE_ARCH_MISMATCH: {
     message: 'A native binary targets a different Windows architecture than the current WebTools host.',

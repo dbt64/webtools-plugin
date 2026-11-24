@@ -44,7 +44,7 @@ test('public browser client exposes readiness/close and unprivileged typed famil
   assert.ok(module)
   const h = harness(); await h.client.publicClient.ready
   assert.deepEqual(Object.keys(h.client.publicClient).sort(), ['config', 'context', 'lifecycle', 'onClose', 'ready', 'results', 'shortcuts', 'storage', 'subInput', 'tasks'])
-  const publicEntry = await import('@webtools/plugin-sdk/web')
+  const publicEntry = await import('webtools-plugin-sdk/web')
   assert.deepEqual(Object.keys(publicEntry), ['connectWebTools'])
   await assert.rejects(publicEntry.connectWebTools().ready, error => error.code === 'NOT_AVAILABLE' && error.retryable === false)
   h.client.dispose()

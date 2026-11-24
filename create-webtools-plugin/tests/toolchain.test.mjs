@@ -14,14 +14,14 @@ test('templates use the shipped SDK release and pure JS Node starters do not req
       await createPluginProject(`${framework}-${runtime}`, { cwd: root, framework, runtime })
       const base = join(root, `${framework}-${runtime}`)
       const pkg = JSON.parse(await readFile(join(base, 'package.json')))
-      assert.equal((runtime === 'node' ? pkg.dependencies : pkg.devDependencies)['@webtools/plugin-sdk'], sdk.version)
+      assert.equal((runtime === 'node' ? pkg.dependencies : pkg.devDependencies)[sdk.name], sdk.version)
       const target = JSON.parse(await readFile(join(base, 'webtools-toolchain.json')))
       for (const script of ['validate', 'pack', 'inspect']) assert.ok(pkg.scripts[script].includes(`--host-version ${target.productVersion}`))
       assert.equal(pkg.engines.node, sdk.engines.node)
       const manifest = JSON.parse(await readFile(join(base, 'manifest.json')))
       assert.equal(manifest.compatibility.nodeAbi, undefined)
       const guide = await readFile(join(base, 'README.md'), 'utf8')
-      assert.ok(guide.includes(`webtools-plugin-sdk-${sdk.version}.tgz`))
+      assert.ok(guide.includes(`${sdk.name}@${sdk.version}`))
     }
     assert.equal(generator.version, sdk.version)
   } finally { await rm(root, { recursive: true, force: true }) }

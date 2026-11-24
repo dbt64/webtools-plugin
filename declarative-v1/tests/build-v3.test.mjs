@@ -28,7 +28,7 @@ test('Manifest v3 build emits frontend, CommonJS preload, resources, and a match
   await writeFile(path.join(project, 'assets', 'helper.exe'), Buffer.from('test-helper'))
   await linkInstalledPackage(project, 'vite', path.dirname(resolvePackage('vite/package.json')))
   await linkInstalledPackage(project, 'typescript', path.dirname(resolvePackage('typescript/package.json')))
-  await linkInstalledPackage(project, '@webtools/plugin-sdk', sdk)
+  await linkInstalledPackage(project, 'webtools-plugin-sdk', sdk)
 
   const result = await buildPluginProject(project)
   const manifest = JSON.parse(await readFile(path.join(project, 'dist', 'manifest.json'), 'utf8'))

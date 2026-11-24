@@ -1,4 +1,4 @@
-/** @param {import('@webtools/plugin-sdk/node').CommandInvocation} invocation */
+/** @param {import('webtools-plugin-sdk/node').CommandInvocation} invocation */
 module.exports = function normalizeSelection({ context, signal }) {
   signal.throwIfAborted()
   if (context?.type !== 'text' || context.source !== 'selected-text') return

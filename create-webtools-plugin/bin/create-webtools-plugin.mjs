@@ -59,7 +59,7 @@ export async function runCreateCli(argv = process.argv.slice(2), io = { stdin, s
     io.stdout.write(`Created ${result.manifest.name} (${result.manifest.runtime.kind}/${framework}) in ${result.directory}.\n`)
     io.stdout.write(`Next: cd ${JSON.stringify(result.directory)}\n`)
     const devCommand = packageManager === 'npm' ? 'npm run dev' : 'pnpm dev'
-    io.stdout.write(`Install the matching @webtools/plugin-sdk ${TOOLCHAIN.sdkVersion} tarball supplied with the WebTools developer tools, then run ${packageManager} install and ${devCommand}.\n`)
+    io.stdout.write(`Run ${packageManager} install to get webtools-plugin-sdk@${TOOLCHAIN.sdkVersion}, then run ${devCommand}.\n`)
     io.stdout.write('This project is independent of the WebTools repository. The WebTools Host repeats authoritative validation on install.\n')
     return 0
   } catch (error) {

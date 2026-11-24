@@ -34,7 +34,7 @@ test('dev starts loopback preview, serves the page, and rebuilds Node preload ch
   await linkPackage(project, 'vite', path.dirname(rootRequire.resolve('vite/package.json')))
   await linkPackage(project, 'typescript', path.dirname(rootRequire.resolve('typescript/package.json')))
   await linkPackage(project, '@types/node', path.dirname(rootRequire.resolve('@types/node/package.json')))
-  const sdkPackage = path.join(project, 'node_modules', '@webtools', 'plugin-sdk')
+  const sdkPackage = path.join(project, 'node_modules', 'webtools-plugin-sdk')
   await mkdir(path.dirname(sdkPackage), { recursive: true })
   await cp(path.resolve(here, '..'), sdkPackage, { recursive: true })
   const yauzlEntry = rootRequire.resolve('yauzl')

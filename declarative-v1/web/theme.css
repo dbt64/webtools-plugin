@@ -4,6 +4,6 @@
 }
 
 body {
-  color: var(--webtools-color-text, #1b2633);
-  background-color: var(--webtools-color-background, #f3f5f8);
+  color: var(--webtools-color-text, #0f0f0f);
+  background-color: var(--webtools-color-background, #ffffff);
 }

@@ -1,5 +1,5 @@
-import { connectWebTools } from '@webtools/plugin-sdk/web'
-import '@webtools/plugin-sdk/ui.css'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
+import 'webtools-plugin-sdk/ui.css'
 import './style.css'
 
 const host = connectWebTools()

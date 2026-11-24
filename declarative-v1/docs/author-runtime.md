@@ -7,7 +7,7 @@
 在 Web 入口导入 `connectWebTools`，等待 `ready` 后调用。可选命名空间需要存在才可使用，具体方法仍由宿主检查当前 Feature、授权和用户操作。例如某个 Feature 开启了窗口权限，另一个 Feature 复用同一页面，也可能没有这项权限。
 
 ```js
-import { connectWebTools } from '@webtools/plugin-sdk/web'
+import { connectWebTools } from 'webtools-plugin-sdk/web'
 
 const host = connectWebTools()
 const output = document.querySelector('#output')
@@ -70,10 +70,10 @@ try {
 ## 视觉与窗口
 
 ```js
-import '@webtools/plugin-sdk/ui.css'
+import 'webtools-plugin-sdk/ui.css'
 ```
 
-模板已引入共享样式。可以直接使用 `wt-container`、`wt-stack`、`wt-card`、`wt-button`、`wt-field` 和 `wt-input`。只需要颜色等主题变量时，改用 `@webtools/plugin-sdk/theme.css`。使用自有 CSS 时，保留标签、键盘焦点、可读对比度和错误提示。分别检查宿主深浅色、窄窗口及文字缩放。
+模板已引入共享样式。可以直接使用 `wt-container`、`wt-stack`、`wt-card`、`wt-button`、`wt-field` 和 `wt-input`。只需要颜色等主题变量时，改用 `webtools-plugin-sdk/theme.css`。使用自有 CSS 时，保留标签、键盘焦点、可读对比度和错误提示。分别检查宿主深浅色、窄窗口及文字缩放。
 
 `windows.create({ document: 'web/child.html', title })` 要求子页面位于包内。默认使用宿主标题栏。业务上只需一个辅助窗时保存返回的 ID，重复点击时显示原窗口，收到 `onClosed` 后清理 ID。
 

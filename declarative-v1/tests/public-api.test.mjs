@@ -25,7 +25,7 @@ import {
   validatePluginArchiveV3,
   validatePluginSourceV1,
   validatePluginSourceV3,
-} from '@webtools/plugin-sdk'
+} from 'webtools-plugin-sdk'
 import { manifest, packageBytes, runtimeV3Manifest, runtimeV3Package, webManifest, webPackage } from '../../test-support/fixtures.mjs'
 
 test('package root exposes v1, v2 preflight, and v3 Runtime authoring/packing APIs', async t => {

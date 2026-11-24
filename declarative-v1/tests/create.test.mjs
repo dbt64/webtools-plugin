@@ -46,7 +46,7 @@ test('create writes one basic public-API starter in a Unicode path and derives s
   assert.deepEqual(Object.keys(packageJson.scripts).sort(), ['inspect', 'plugin:pack', 'typecheck', 'validate'])
   assert.match(packageJson.scripts['plugin:pack'], /webtools-plugin pack/)
   assert.doesNotMatch(packageJson.scripts['plugin:pack'], /pnpm pack/)
-  assert.match(await readFile(path.join(target, 'manifest.typecheck.ts'), 'utf8'), /from '@webtools\/plugin-sdk'/)
+  assert.match(await readFile(path.join(target, 'manifest.typecheck.ts'), 'utf8'), /from 'webtools-plugin-sdk'/)
   const readme = await readFile(path.join(target, 'README.md'), 'utf8')
   assert.match(readme, /local SDK tarball/i)
   assert.match(readme, /file:\.\.\/\.\.\/artifacts\/webtools-plugin-sdk-\d+\.\d+\.\d+\.tgz/)

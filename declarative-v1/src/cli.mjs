@@ -400,7 +400,7 @@ export async function runCli(argv) {
 
     if (args.command === 'create') {
       printInfo(`Created basic starter ${result.plugin.id} in ${result.directory}.`)
-      printInfo('Add the supplied local @webtools/plugin-sdk tarball as a development dependency, then run the generated workflow scripts.')
+      printInfo('Install webtools-plugin-sdk as a development dependency, then run the generated workflow scripts.')
       return 0
     }
 

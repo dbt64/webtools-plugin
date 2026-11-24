@@ -1,4 +1,4 @@
-import type { PluginManifestV1 } from '@webtools/plugin-sdk'
+import type { PluginManifestV1 } from 'webtools-plugin-sdk'
 
 export const manifest = {
   manifestVersion: 1,
