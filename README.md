@@ -6,7 +6,7 @@ WebTools 插件 SDK、项目生成器、作者指南和示例插件。Windows �
 - [Manifest v3 项目生成器](create-webtools-plugin/README.md)
 - [v1 和 v3 示例插件](examples/plugins)
 
-SDK 和生成器版本均为 **1.16.3**。需要 Node.js 22.12 或以上和 pnpm 9.15.9。从仓库根目录安装开发依赖并校验：
+SDK 和生成器版本均为 **1.16.4**。需要 Node.js 22.12 或以上和 pnpm 9.15.9。从仓库根目录安装开发依赖并校验：
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -14,7 +14,7 @@ pnpm run toolchain:check
 pnpm test
 ```
 
-插件项目可通过 `npm install --save-dev webtools-plugin-sdk@1.16.3` 安装 SDK。运行时直接导入 SDK 的 Node 插件应声明为生产依赖。
+插件项目可通过 `npm install --save-dev webtools-plugin-sdk@1.16.4` 安装 SDK。运行时直接导入 SDK 的 Node 插件应声明为生产依赖。
 
 在 `declarative-v1/` 和 `create-webtools-plugin/` 各运行 `pnpm pack` 生成配套本地工具包。生成的插件项目用 `pnpm run pack` 制作由 WebTools 安装的 `.wtplugin`。完整创建、调试和升级步骤见[快速开始](declarative-v1/docs/author-quickstart.md)。
 

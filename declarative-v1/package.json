@@ -1,6 +1,6 @@
 {
   "name": "webtools-plugin-sdk",
-  "version": "1.16.3",
+  "version": "1.16.4",
   "license": "MIT",
   "description": "Public SDK and authoring tools for WebTools Manifest v1 and v3 plugins",
   "type": "module",
@@ -35,7 +35,12 @@
     "./runtime-target.json": "./runtime-target.json",
     "./manifest.schema.v3.json": "./manifest.schema.v3.json",
     "./manifest.schema.json": "./manifest.schema.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./internal/runtime/*": "./runtime/*",
+    "./internal/runtime-v3/*": "./runtime-v3/*",
+    "./internal/web/*": "./web/*",
+    "./internal/src/*": "./src/*",
+    "./internal/bin/*": "./bin/*"
   },
   "files": [
     "bin",

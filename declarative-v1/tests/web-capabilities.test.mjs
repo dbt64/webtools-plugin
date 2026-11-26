@@ -19,12 +19,22 @@ test('system notification SDK sends validated title and body', async () => {
   await assert.rejects(() => api.system.notify(' ', '内容'))
   client.dispose()
 })
-test('system paste SDK sends validated text', async () => {
+test('system paste SDK sends validated text, image, files and clipboard', async () => {
   const { client, calls } = connection(['system']); const api = client.publicClient; await api.ready
   assert.equal(await api.system.pasteText('测试文字'), undefined)
-  assert.deepEqual(calls, [{ method: 'system.pasteText', payload: { text: '测试文字' } }])
+  assert.equal(await api.system.pasteImage('data:image/png;base64,iVBORw0KGgo='), undefined)
+  assert.equal(await api.system.pasteFiles(['D:\\a.png']), undefined)
+  assert.equal(await api.system.pasteClipboard(), undefined)
+  assert.deepEqual(calls, [
+    { method: 'system.pasteText', payload: { text: '测试文字' } },
+    { method: 'system.pasteImage', payload: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+    { method: 'system.pasteFiles', payload: { paths: ['D:\\a.png'] } },
+    { method: 'system.pasteClipboard', payload: null },
+  ])
   await assert.rejects(() => api.system.pasteText(''))
   await assert.rejects(() => api.system.pasteText('x\0y'))
+  await assert.rejects(() => api.system.pasteImage('not-a-data-url'))
+  await assert.rejects(() => api.system.pasteFiles([]))
   client.dispose()
 })
 test('system screen SDK lists displays and returns a PNG capture', async () => {
@@ -86,6 +96,18 @@ test('declared window capability exposes managed business windows and typed mess
   await api.ready
   assert.equal(api.windows.currentId, 'main')
   const child = await api.windows.create({ title: 'Preview', width: 640, height: 480 })
+  const floating = await api.windows.create({
+    chrome: 'frameless',
+    width: 360,
+    minWidth: 320,
+    maxWidth: 600,
+    focusable: false,
+    alwaysOnTop: true,
+    detached: true,
+    showInactive: true,
+    dock: 'right',
+  })
+  assert.equal(floating.id, 'child-1')
   await api.windows.show(child.id)
   await api.windows.setBounds(child.id, { x: 20, y: 30, width: 640, height: 480 })
   await api.windows.setAlwaysOnTop(child.id, true)
@@ -99,6 +121,20 @@ test('declared window capability exposes managed business windows and typed mess
   assert.deepEqual(closed, ['child-1'])
   assert.deepEqual(calls, [
     { method: 'window.create', payload: { title: 'Preview', width: 640, height: 480 } },
+    {
+      method: 'window.create',
+      payload: {
+        chrome: 'frameless',
+        width: 360,
+        minWidth: 320,
+        maxWidth: 600,
+        focusable: false,
+        alwaysOnTop: true,
+        detached: true,
+        showInactive: true,
+        dock: 'right',
+      },
+    },
     { method: 'window.show', payload: { id: 'child-1' } },
     { method: 'window.setBounds', payload: { id: 'child-1', x: 20, y: 30, width: 640, height: 480 } },
     { method: 'window.setAlwaysOnTop', payload: { id: 'child-1', enabled: true } },
@@ -114,6 +150,11 @@ test('window capability payload validation rejects invalid geometry and forbidde
   for (const run of [
     () => api.windows.create({ width: -1 }),
     () => api.windows.create({ title: 'x'.repeat(241) }),
+    () => api.windows.create({ minWidth: 500, maxWidth: 400 }),
+    () => api.windows.create({ minHeight: 500, maxHeight: 400 }),
+    () => api.windows.create({ x: 40000 }),
+    () => api.windows.create({ focusable: 'false' }),
+    () => api.windows.create({ dock: 'left' }),
     () => api.windows.show('__proto__'),
     () => api.windows.setBounds('child', { x: 0, y: 0, width: 0, height: 200 }),
     () => api.windows.postMessage('child', { callback() {} }),

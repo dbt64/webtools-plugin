@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "1.16.3",
+  "sdkVersion": "1.16.4",
   "developmentNode": ">=22.12",
   "productVersion": "0.1.0",
   "electronVersion": "44.4.5",

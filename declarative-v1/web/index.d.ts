@@ -12,6 +12,7 @@ export interface PluginStorageBackup {
 }
 export interface TextContext { readonly type: 'text'; readonly source: 'launcher-input' | 'clipboard' | 'selected-text'; readonly text: string }
 export type InvocationContext = import('./invocation-context.mjs').InvocationContext
+export type PluginWindowCreateOptions = import('./capability-methods.mjs').PluginWindowCreateOptions
 export interface WebToolsCallOptions { readonly signal?: AbortSignal }
 export interface PluginSearchResult { readonly id: string; readonly title: string; readonly description?: string; readonly icon?: string }
 export interface PluginSearchSelection { readonly id: string; readonly query: string; readonly revision: number; readonly item: Required<PluginSearchResult> }
@@ -67,7 +68,7 @@ export interface WebToolsConnection {
   readonly system?: {
     readonly media: { transcode(input: import('./capability-methods.mjs').MediaTranscode, options?: WebToolsCallOptions): Promise<{ path: string } | null> }
     readonly browser: { open(url: string, options?: WebToolsCallOptions): Promise<{ id: string }>; step(input: import('./capability-methods.mjs').BrowserStep, options?: WebToolsCallOptions): Promise<string | null>; close(id: string, options?: WebToolsCallOptions): Promise<void> }
-    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsCallOptions): Promise<void>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string> }
+    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsCallOptions): Promise<void>; pasteImage(dataUrl: string, options?: WebToolsCallOptions): Promise<void>; pasteFiles(paths: string[], options?: WebToolsCallOptions): Promise<void>; pasteClipboard(options?: WebToolsCallOptions): Promise<void>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string> }
   readonly clipboard?: { readText(options?: WebToolsCallOptions): Promise<string>; writeText(text: string, options?: WebToolsCallOptions): Promise<void>; readImage(options?: WebToolsCallOptions): Promise<string | null>; writeImage(dataUrl: string, options?: WebToolsCallOptions): Promise<void>; readFiles(options?: WebToolsCallOptions): Promise<string[]>; writeFiles(paths: string[], options?: WebToolsCallOptions): Promise<void> }
   readonly files?: {
     select(input?: { kind?: 'file' | 'directory'; multiple?: boolean }, options?: WebToolsCallOptions): Promise<string[]>
@@ -75,7 +76,7 @@ export interface WebToolsConnection {
   }
   readonly windows?: {
     readonly currentId: string
-    create(input?: { title?: string; width?: number; height?: number; document?: string; chrome?: 'host' | 'frameless' | 'native' }, options?: WebToolsCallOptions): Promise<{ id: string }>
+    create(input?: PluginWindowCreateOptions, options?: WebToolsCallOptions): Promise<{ id: string }>
     show(id: string, options?: WebToolsCallOptions): Promise<void>
     hide(id: string, options?: WebToolsCallOptions): Promise<void>
     close(id: string, options?: WebToolsCallOptions): Promise<void>

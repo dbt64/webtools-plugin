@@ -1,12 +1,12 @@
 # 开发工具与插件兼容
 
-当前配套 SDK 与生成器版本为 1.16.3。SDK 的 npm 包名为 `webtools-plugin-sdk`，也可以使用本地 tgz。先安装生成器，再在生成的项目中安装同版本 SDK。Web 模板使用开发依赖，Node 模板的 preload 直接加载 SDK，因此使用生产依赖。
+当前配套 SDK 与生成器版本为 1.16.4。SDK 的 npm 包名为 `webtools-plugin-sdk`，也可以使用本地 tgz。先安装生成器，再在生成的项目中安装同版本 SDK。Web 模板使用开发依赖，Node 模板的 preload 直接加载 SDK，因此使用生产依赖。
 
 开发工具要求 Node >=22.12。开发机器的 Node 与宿主内部的 Node 是两个运行环境。当前验证宿主为产品 0.1.0、Windows x64、Electron 44.4.5，Electron 内 Node 24.21.0、modules ABI 149；SDK 随附 runtime-target.json，生成器随附目标快照。
 
 | 版本 | 作用 |
 | --- | --- |
-| SDK/生成器 1.16.3 | 作者使用的开发工具发布版本 |
+| SDK/生成器 1.16.4 | 作者使用的开发工具发布版本 |
 | 插件自己的 version | 插件安装、升级的版本，模板初始为 1.0.0 |
 | Manifest v1/v3 | 插件清单模型；v1 声明式插件和已有 v3 插件继续保留 |
 | Plugin API major 1 | API 兼容主版本，与 SDK 发布版本无关 |

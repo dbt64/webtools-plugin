@@ -3,6 +3,25 @@ export type BrowserStep = { id: string; action: 'navigate'; value: string } | { 
 export type ImageTransform = { dataUrl: string; width: number; height?: number; format: 'png' | 'jpeg'; quality: number }
 import type { JsonValue } from './protocol.mjs'
 export type TaskSchedule = { kind: 'once'; atMs: number } | { kind: 'cron'; expression: string; startMs?: number; endMs?: number }
+export type PluginWindowCreateOptions = {
+  title?: string
+  width?: number
+  height?: number
+  x?: number
+  y?: number
+  minWidth?: number
+  maxWidth?: number
+  minHeight?: number
+  maxHeight?: number
+  document?: string
+  chrome?: 'host' | 'frameless' | 'native'
+  focusable?: boolean
+  alwaysOnTop?: boolean
+  resizable?: boolean
+  detached?: boolean
+  showInactive?: boolean
+  dock?: 'right'
+}
 export type TaskRequest = { code: string; description: string; schedule: TaskSchedule }
 export type CapabilityRequest =
   | { method: 'system.mediaTranscode'; payload: MediaTranscode }
@@ -15,6 +34,9 @@ export type CapabilityRequest =
   | { method: 'tasks.remove'; payload: { code: string } }
   | { method: 'tasks.complete'; payload: { executionId: string; error: string | null } }
   | { method: 'system.pasteText'; payload: { text: string } }
+  | { method: 'system.pasteImage'; payload: { dataUrl: string } }
+  | { method: 'system.pasteFiles'; payload: { paths: string[] } }
+  | { method: 'system.pasteClipboard'; payload: null }
   | { method: 'system.notify'; payload: { title: string; body: string } }
   | { method: 'system.getDisplays'; payload: null }
   | { method: 'system.captureScreen'; payload: { displayId?: string } }
@@ -45,7 +67,7 @@ export type CapabilityRequest =
   | { method: 'subInput.setText'; payload: { text: string } }
   | { method: 'search.results.update'; payload: { query: string; revision: number; items: Array<{ id: string; title: string; description?: string; icon?: string }>; loading: boolean; error?: string } }
   | { method: 'search.results.clear'; payload: { query: string; revision: number } }
-  | { method: 'window.create'; payload: { title?: string; width?: number; height?: number; document?: string; chrome?: 'host' | 'frameless' | 'native' } }
+  | { method: 'window.create'; payload: PluginWindowCreateOptions }
   | { method: 'window.show' | 'window.hide' | 'window.close'; payload: { id: string } }
   | { method: 'window.setBounds'; payload: { id: string; x: number; y: number; width: number; height: number } }
   | { method: 'window.setAlwaysOnTop'; payload: { id: string; enabled: boolean } }

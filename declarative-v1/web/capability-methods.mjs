@@ -1,7 +1,7 @@
 // Private closed request/response schemas, not a package export or generic public API.
 import { BridgeWireError, measureUtf8, validateRequestInput } from './protocol.mjs'
 import { validateInvocationContext } from './invocation-context.mjs'
-export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'files.select', 'files.openPath', 'lifecycle.subscribe', 'context.current', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
+export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'files.select', 'files.openPath', 'lifecycle.subscribe', 'context.current', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
 const invalid = () => { throw new BridgeWireError('INVALID_REQUEST') }
 function exact(value, keys) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
@@ -87,6 +87,9 @@ export function validateCapabilityRequest(method, payload) {
   else if (method === 'tasks.remove') { exact(payload, ['code']); key(payload.code) }
   else if (method === 'tasks.complete') { exact(payload, ['executionId', 'error']); text(payload.executionId, 128); if (payload.error !== null) text(payload.error, 1024) }
   else if (method === 'system.pasteText') { exact(payload, ['text']); text(payload.text, 65536); if (!payload.text || payload.text.includes('\0')) invalid() }
+  else if (method === 'system.pasteImage') { exact(payload, ['dataUrl']); text(payload.dataUrl, 15000000); if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.dataUrl)) invalid() }
+  else if (method === 'system.pasteFiles') { exact(payload, ['paths']); if (!Array.isArray(payload.paths) || !payload.paths.length || payload.paths.length > 256) invalid(); for (const path of payload.paths) { text(path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(path) || /[\u0000-\u001f]/u.test(path)) invalid() } }
+  else if (method === 'system.pasteClipboard') { if (payload !== null) invalid() }
   else if (method === 'system.notify') { exact(payload, ['title', 'body']); text(payload.title, 240); text(payload.body, 4096); if (!payload.title.trim()) invalid() }
   else if (method === 'system.captureScreen') {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(name => name !== 'displayId')) invalid()
@@ -140,12 +143,18 @@ export function validateCapabilityRequest(method, payload) {
     }
   } else if (method === 'search.results.clear') { exact(payload, ['query', 'revision']); text(payload.query, 1024); if (!Number.isSafeInteger(payload.revision) || payload.revision < 1) invalid() }
   else if (method === 'window.create') {
+    const allowedKeys = ['title', 'width', 'height', 'x', 'y', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'document', 'chrome', 'focusable', 'alwaysOnTop', 'resizable', 'detached', 'showInactive', 'dock']
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)
-      || Object.keys(payload).some(name => !['title', 'width', 'height', 'document', 'chrome'].includes(name))) invalid()
+      || Object.keys(payload).some(name => !allowedKeys.includes(name))) invalid()
     if (payload.title !== undefined) text(payload.title, 240)
     if (payload.document !== undefined) { text(payload.document, 512); if (!payload.document || payload.document.startsWith('/') || payload.document.includes('\\') || payload.document.split('/').some(part => !part || part === '.' || part === '..')) invalid() }
     if (payload.chrome !== undefined && !['host', 'frameless', 'native'].includes(payload.chrome)) invalid()
-    for (const name of ['width', 'height']) if (payload[name] !== undefined && (!Number.isInteger(payload[name]) || payload[name] < 1 || payload[name] > 32768)) invalid()
+    for (const name of ['x', 'y']) if (payload[name] !== undefined && (!Number.isInteger(payload[name]) || payload[name] < -32768 || payload[name] > 32768)) invalid()
+    for (const name of ['width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']) if (payload[name] !== undefined && (!Number.isInteger(payload[name]) || payload[name] < 1 || payload[name] > 32768)) invalid()
+    if (payload.minWidth !== undefined && payload.maxWidth !== undefined && payload.minWidth > payload.maxWidth) invalid()
+    if (payload.minHeight !== undefined && payload.maxHeight !== undefined && payload.minHeight > payload.maxHeight) invalid()
+    for (const name of ['focusable', 'alwaysOnTop', 'resizable', 'detached', 'showInactive']) if (payload[name] !== undefined && typeof payload[name] !== 'boolean') invalid()
+    if (payload.dock !== undefined && payload.dock !== 'right') invalid()
   } else if (method === 'window.show' || method === 'window.hide' || method === 'window.close') { exact(payload, ['id']); key(payload.id) }
   else if (method === 'window.setBounds') {
     exact(payload, ['id', 'x', 'y', 'width', 'height']); key(payload.id)
