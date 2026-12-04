@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      webtools-plugin-sdk:
+        specifier: file:./declarative-v1
+        version: file:declarative-v1
     devDependencies:
       '@types/node':
         specifier: ^24.5.2
@@ -414,6 +418,11 @@ packages:
       yaml:
         optional: true
 
+  webtools-plugin-sdk@file:declarative-v1:
+    resolution: {directory: declarative-v1, type: directory}
+    engines: {node: '>=22.12'}
+    hasBin: true
+
   yauzl@3.4.0:
     resolution: {integrity: sha512-jIH9yLR9wqr0wOS0TpBvo/g/2UgZH5qePVbjgRliiF0BYvOZyaBknKsF+x9Iht0O6sqgnB93rCICdOZFecJuDw==}
     engines: {node: '>=12'}
@@ -686,6 +695,10 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.2
       fsevents: 2.3.3
+
+  webtools-plugin-sdk@file:declarative-v1:
+    dependencies:
+      yauzl: 3.4.0
 
   yauzl@3.4.0:
     dependencies:

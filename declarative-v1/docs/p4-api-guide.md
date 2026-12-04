@@ -49,9 +49,14 @@ await host.lifecycle.ready
 | --- | --- | --- |
 | 选择文件或文件夹 | `host.files.select({ kind: 'file' 或 'directory', multiple })` | `system.file.select` |
 | 用系统程序打开本地路径 | `host.files.openPath(path)` | `system.path.open` |
+| 原生拖出文件到其他应用 | `host.files.startDrag({ files, icon? })` | `system.file.drag` |
 | 读取当前剪贴板 | `host.clipboard.readText/readImage/readFiles()` | `clipboard.current.read` |
+| 读取常驻剪贴板历史与事件流 | `host.clipboard.history/readHistoryImage/onChange(...)` | `clipboard.history.read` |
 | 写入剪贴板 | `host.clipboard.writeText/writeImage/writeFiles(...)` | `clipboard.write` |
-| 粘贴文字到打开插件前的应用 | `host.system.pasteText(text)` | `system.input.paste` |
+| 原子粘贴到原活动应用 | `host.system.pasteText/pasteImage/pasteFiles/pasteClipboard(..., { mode?: 'wait' \| 'fire-and-forget' })` | `system.input.paste` |
+| 受控模拟键鼠与光标坐标 | `host.system.keyboardTap/typeText/mouseMove/mouseClick/getCursorPoint` | `system.input.simulate`（`getCursorPoint` 也允许 `system.screen.capture` 只读） |
+| 像素取色、显示器与截图 | `host.system.getPixelColor/getDisplays/captureScreen` | `system.screen.capture` |
+| 宿主信息、藏窗与跨插件跳转 | `host.host.info/hideWindow/returnToLauncher/redirect` | `info` 零权限；`hideWindow/returnToLauncher` 需 `plugin.window.manage`；`redirect` 需 `plugin.navigation` |
 
 例如，让用户选择并打开文件：
 

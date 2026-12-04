@@ -12,7 +12,7 @@ Install permission and a current explicit activation are required. Each invocati
 Copy this directory outside the WebTools checkout, for example under `D:\workspace\webtoolstest`. Create the SDK 1.9.0 tarball from the reviewed SDK package, then install that exact local file:
 
 ```powershell
-pnpm add --save-exact webtools-plugin-sdk@1.16.4
+pnpm add --save-exact webtools-plugin-sdk@1.17.0
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm run validate

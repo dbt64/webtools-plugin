@@ -4,7 +4,17 @@ export type BridgeError = { code: BridgeErrorCode; retryable: false }
 export type ClientMessage = { type: 'hello'; protocolMajor: number } | { type: 'cancel'; protocolMajor: number; requestId: string } | { type: 'request'; protocolMajor: number; requestId: string; method: string; payload: JsonValue }
 export type PluginLifecycleEvent = { phase: 'enter' | 'show' | 'hide'; featureId: string; generation: number; entryCount: number }
 export type ScheduledTrigger = { code: string; executionId: string; scheduledAtMs: number }
-export type HostMessage = { type: 'event'; protocolMajor: number; event: 'tasks.trigger'; payload: ScheduledTrigger } | { type: 'event'; protocolMajor: number; event: 'lifecycle.changed'; payload: PluginLifecycleEvent } | { type: 'runtime-closed'; protocolMajor: number } | { type: 'ready'; protocolMajor: number; accepted: true } | { type: 'ready'; protocolMajor: number; accepted: false; error: BridgeError } | { type: 'response'; protocolMajor: number; requestId: string; ok: true; result: JsonValue } | { type: 'response'; protocolMajor: number; requestId: string; ok: false; error: BridgeError } | { type: 'event'; protocolMajor: number; event: 'context.changed'; payload: null } | { type: 'event'; protocolMajor: number; event: 'subInput.change'; payload: { value: string; revision: number } } | { type: 'event'; protocolMajor: number; event: 'search.result-selected'; payload: { id: string; query: string; revision: number; item: { id: string; title: string; description: string; icon: string } } } | { type: 'event'; protocolMajor: number; event: 'window.message'; payload: { from: string; data: JsonValue } } | { type: 'event'; protocolMajor: number; event: 'window.closed'; payload: { id: string } }
+export type ClipboardHistoryEntry = {
+  readonly seq: number
+  readonly kind: 'text' | 'image' | 'files'
+  readonly capturedAt: number
+  readonly sourceApp?: string
+  readonly text?: string
+  readonly paths?: readonly string[]
+  readonly width?: number
+  readonly height?: number
+}
+export type HostMessage = { type: 'event'; protocolMajor: number; event: 'tasks.trigger'; payload: ScheduledTrigger } | { type: 'event'; protocolMajor: number; event: 'lifecycle.changed'; payload: PluginLifecycleEvent } | { type: 'event'; protocolMajor: number; event: 'clipboard.changed'; payload: ClipboardHistoryEntry } | { type: 'runtime-closed'; protocolMajor: number } | { type: 'ready'; protocolMajor: number; accepted: true } | { type: 'ready'; protocolMajor: number; accepted: false; error: BridgeError } | { type: 'response'; protocolMajor: number; requestId: string; ok: true; result: JsonValue } | { type: 'response'; protocolMajor: number; requestId: string; ok: false; error: BridgeError } | { type: 'event'; protocolMajor: number; event: 'context.changed'; payload: null } | { type: 'event'; protocolMajor: number; event: 'subInput.change'; payload: { value: string; revision: number } } | { type: 'event'; protocolMajor: number; event: 'search.result-selected'; payload: { id: string; query: string; revision: number; item: { id: string; title: string; description: string; icon: string } } } | { type: 'event'; protocolMajor: number; event: 'window.message'; payload: { from: string; data: JsonValue } } | { type: 'event'; protocolMajor: number; event: 'window.closed'; payload: { id: string } }
 export const BRIDGE_MAJOR: 1
 export const ENVELOPE_BYTES: 16777216
 export const ERROR_CODES: readonly BridgeErrorCode[]

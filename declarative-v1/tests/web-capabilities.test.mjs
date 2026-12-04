@@ -50,7 +50,7 @@ test('system screen SDK lists displays and returns a PNG capture', async () => {
 })
 test('public SDK exposes the five typed families; optional privileged namespaces reflect Host-provided availability', async () => {
   const { client, calls } = connection(); const api = client.publicClient; await api.ready
-  assert.deepEqual(Object.keys(api).sort(), ['ai', 'clipboard', 'config', 'context', 'lifecycle', 'onClose', 'ready', 'results', 'shortcuts', 'storage', 'subInput', 'tasks'])
+  assert.deepEqual(Object.keys(api).sort(), ['ai', 'clipboard', 'config', 'context', 'host', 'lifecycle', 'onClose', 'ready', 'results', 'shortcuts', 'storage', 'subInput', 'tasks'])
   assert.equal(api.request, undefined); assert.equal(api.external, undefined)
   const context = await api.context.current(); assert.equal(context.text, '中文 exact'); assert.equal(Object.isFrozen(context), true)
   assert.deepEqual(await api.config.get(), { label: 'hello' })
@@ -160,5 +160,170 @@ test('window capability payload validation rejects invalid geometry and forbidde
     () => api.windows.postMessage('child', { callback() {} }),
   ]) await assert.rejects(run)
   assert.equal(calls.length, 0)
+  client.dispose()
+})
+
+test('paste methods support optional wait and fire-and-forget modes and reject invalid modes', async () => {
+  const { client, calls } = connection(['system'])
+  const api = client.publicClient
+  await api.ready
+  await api.system.pasteText('hello', { mode: 'fire-and-forget' })
+  await api.system.pasteFiles(['D:\\demo.txt'], { mode: 'fire-and-forget' })
+  await api.system.pasteClipboard({ mode: 'wait' })
+  await api.system.pasteClipboard()
+  assert.deepEqual(calls, [
+    { method: 'system.pasteText', payload: { text: 'hello', mode: 'fire-and-forget' } },
+    { method: 'system.pasteFiles', payload: { paths: ['D:\\demo.txt'], mode: 'fire-and-forget' } },
+    { method: 'system.pasteClipboard', payload: { mode: 'wait' } },
+    { method: 'system.pasteClipboard', payload: null },
+  ])
+  await assert.rejects(() => api.system.pasteText('hello', { mode: 'confirm' }))
+  await assert.rejects(() => api.system.pasteClipboard({ mode: 'instant' }))
+  client.dispose()
+})
+
+test('clipboard history, image read, onChange ref-counted subscribe, and context.activeWindow work end-to-end', async () => {
+  const calls = []
+  const events = new Map()
+  const facade = {
+    capabilityNamespaces: ['clipboard'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: (event, listener) => { events.set(event, listener); return () => events.delete(event) },
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      const result = method === 'clipboard.history'
+        ? {
+            entries: [{ seq: 2, kind: 'text', capturedAt: 1700000000000, sourceApp: 'Code.exe', text: 'hello' }],
+            hasMore: false,
+            latestSeq: 2,
+          }
+        : method === 'clipboard.readHistoryImage'
+          ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=='
+          : method === 'context.activeWindow'
+            ? {
+                processName: 'Code.exe',
+                className: 'Chrome_WidgetWin_1',
+                title: 'index.ts',
+                pid: 4242,
+                rect: { x: 10, y: 20, width: 1280, height: 800 },
+              }
+            : null
+      return { response: Promise.resolve({ ok: true, result }), cancel: () => {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  await api.ready
+
+  const page = await api.clipboard.history({ limit: 10, types: ['text'] })
+  assert.equal(page.latestSeq, 2)
+  assert.equal(page.entries[0].text, 'hello')
+  const img = await api.clipboard.readHistoryImage(2, { thumbnail: true })
+  assert.match(img, /^data:image\/png;base64,/)
+  const active = await api.context.activeWindow()
+  assert.equal(active.processName, 'Code.exe')
+  assert.equal(Object.isFrozen(active), true)
+
+  const received = []
+  const off1 = api.clipboard.onChange(entry => received.push(['a', entry.seq]))
+  const off2 = api.clipboard.onChange(entry => received.push(['b', entry.seq]))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.filter(c => c.method === 'clipboard.subscribe').length, 1)
+
+  events.get('clipboard.changed')({ seq: 3, kind: 'text', capturedAt: 1700000000100, text: 'live' })
+  assert.deepEqual(received, [['a', 3], ['b', 3]])
+
+  off1()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.filter(c => c.method === 'clipboard.unsubscribe').length, 0)
+  off2()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.filter(c => c.method === 'clipboard.unsubscribe').length, 1)
+
+  // 同步注册后立即退订不应发送无意义的 subscribe / unsubscribe 往返
+  const beforeSyncRace = calls.length
+  const offImmediate = api.clipboard.onChange(() => {})
+  offImmediate()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.length, beforeSyncRace)
+  client.dispose()
+})
+
+test('Phase 2 native input simulation, pixel color, file drag, and host control APIs validate payloads and results', async () => {
+  const calls = []
+  const facade = {
+    capabilityNamespaces: ['system', 'files'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: () => () => {},
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      const result = method === 'system.getCursorPoint'
+        ? { x: 320, y: 240 }
+        : method === 'system.getPixelColor'
+          ? { hex: '#1A2B3C', r: 26, g: 43, b: 60, x: 320, y: 240 }
+          : method === 'host.info'
+            ? { appName: 'WebTools', appVersion: '0.1.0', protocolMajor: 1, platform: 'win32', arch: 'x64', supportedCapabilities: ['system.input.simulate', 'system.file.drag', 'plugin.navigation'] }
+            : null
+      return { response: Promise.resolve({ ok: true, result }), cancel: () => {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  await api.ready
+
+  await api.system.keyboardTap('c', ['ctrl'])
+  await api.system.typeText('Hello 世界\n')
+  await api.system.mouseMove(320, 240)
+  await api.system.mouseClick({ button: 'left' })
+  await api.system.mouseClick({ button: 'right', double: true })
+  await api.system.mouseClick()
+  const pt = await api.system.getCursorPoint()
+  assert.deepEqual(pt, { x: 320, y: 240 })
+  assert.equal(Object.isFrozen(pt), true)
+  const px = await api.system.getPixelColor(320, 240)
+  assert.deepEqual(px, { hex: '#1A2B3C', r: 26, g: 43, b: 60, x: 320, y: 240 })
+  assert.equal(Object.isFrozen(px), true)
+  await api.files.startDrag({ files: ['D:\\demo.png'] })
+  await api.files.startDrag({ files: ['D:\\demo.png'], icon: 'DATA:image/png;base64,AAAA' })
+  const info = await api.host.info()
+  assert.equal(info.appName, 'WebTools')
+  assert.equal(Object.isFrozen(info.supportedCapabilities), true)
+  await api.host.hideWindow()
+  await api.host.returnToLauncher()
+  await api.host.redirect({ pluginId: 'dev.webtools.ocr', featureId: 'scan-image', context: { type: 'files', paths: ['D:\\demo.png'] } })
+  // 长度在 65–128 之间的合法 Manifest v3 pluginId 必须放行
+  await api.host.redirect({ pluginId: `org.example.${'a'.repeat(68)}`, featureId: 'scan-image' })
+
+  // 危险快捷键、超长文本、越界坐标与非法拖出路径均在客户端契约层拦截
+  const callsBeforeBad = calls.length
+  for (const run of [
+    () => api.system.keyboardTap('delete', ['ctrl', 'alt']),
+    () => api.system.keyboardTap('l', ['meta']),
+    () => api.system.keyboardTap('r', ['meta']),
+    () => api.system.mouseClick('left'),
+    () => api.system.keyboardTap('x', ['meta']),
+    () => api.system.keyboardTap('f4', ['alt']),
+    () => api.system.keyboardTap('f13'),
+    () => api.system.typeText('a'.repeat(4097)),
+    () => api.system.typeText('bad\u0000text'),
+    () => api.system.mouseMove(40000, 0),
+    () => api.system.getPixelColor(0, -40000),
+    () => api.files.startDrag({ files: [] }),
+    () => api.files.startDrag({ files: ['relative.txt'] }),
+    () => api.files.startDrag({ files: ['\\\\server\\share\\x'] }),
+    () => api.files.startDrag({ files: ['C:\\a:b'] }),
+    () => api.files.startDrag({ files: ['C:\\a\\..\\b'] }),
+    () => api.files.startDrag({ files: ['C:\\demo.png'], icon: 'C:\\x.png' }),
+    () => api.host.redirect({ pluginId: '../evil', featureId: 'x' }),
+    () => api.host.redirect({ pluginId: 'dev_bad', featureId: 'scan-image' }),
+    () => api.host.redirect({ pluginId: 'ab', featureId: 'scan-image' }),
+    () => api.host.redirect({ pluginId: 'a'.repeat(129), featureId: 'scan-image' }),
+    () => api.host.redirect({ pluginId: 'prototype', featureId: 'scan-image' }),
+  ]) {
+    await assert.rejects(run)
+  }
+  assert.equal(calls.length, callsBeforeBad)
   client.dispose()
 })

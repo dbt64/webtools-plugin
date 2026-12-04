@@ -23,6 +23,46 @@ export type PluginWindowCreateOptions = {
   dock?: 'right'
 }
 export type TaskRequest = { code: string; description: string; schedule: TaskSchedule }
+/** 'wait' 等待原生粘贴完成回执（默认，不弹确认框）；'fire-and-forget' 校验原窗有效后立即返回并后台投递。 */
+export type PasteCallMode = 'wait' | 'fire-and-forget'
+export type ClipboardHistoryQuery = {
+  sinceSeq?: number
+  limit?: number
+  types?: Array<'text' | 'image' | 'files'>
+}
+export type ClipboardHistoryPage = {
+  readonly entries: readonly import('./protocol.mjs').ClipboardHistoryEntry[]
+  readonly hasMore: boolean
+  readonly latestSeq: number
+}
+export type WindowContextInfo = {
+  readonly processName: string
+  readonly className: string
+  readonly title: string
+  readonly pid: number
+  readonly rect: Readonly<{ x: number; y: number; width: number; height: number }>
+}
+export type KeyboardModifier = 'ctrl' | 'shift' | 'alt' | 'meta'
+export type MouseButton = 'left' | 'right' | 'middle'
+export type CursorPoint = Readonly<{ x: number; y: number }>
+export type PixelColorInfo = Readonly<{ hex: string; r: number; g: number; b: number; x: number; y: number }>
+export type HostInfo = Readonly<{
+  appName: string
+  appVersion: string
+  protocolMajor: number
+  platform: string
+  arch: string
+  supportedCapabilities: readonly string[]
+}>
+export type RedirectContextInput =
+  | { type: 'text'; text: string }
+  | { type: 'files'; paths: string[] }
+  | { type: 'directories'; paths: string[] }
+export type HostRedirectInput = {
+  pluginId: string
+  featureId: string
+  context?: RedirectContextInput
+}
 export type CapabilityRequest =
   | { method: 'system.mediaTranscode'; payload: MediaTranscode }
   | { method: 'system.browserOpen'; payload: { url: string } }
@@ -33,15 +73,23 @@ export type CapabilityRequest =
   | { method: 'tasks.list' | 'tasks.subscribe'; payload: null }
   | { method: 'tasks.remove'; payload: { code: string } }
   | { method: 'tasks.complete'; payload: { executionId: string; error: string | null } }
-  | { method: 'system.pasteText'; payload: { text: string } }
-  | { method: 'system.pasteImage'; payload: { dataUrl: string } }
-  | { method: 'system.pasteFiles'; payload: { paths: string[] } }
-  | { method: 'system.pasteClipboard'; payload: null }
+  | { method: 'system.pasteText'; payload: { text: string; mode?: PasteCallMode } }
+  | { method: 'system.pasteImage'; payload: { dataUrl: string; mode?: PasteCallMode } }
+  | { method: 'system.pasteFiles'; payload: { paths: string[]; mode?: PasteCallMode } }
+  | { method: 'system.pasteClipboard'; payload: null | { mode?: PasteCallMode } }
+  | { method: 'system.keyboardTap'; payload: { key: string; modifiers?: KeyboardModifier[] } }
+  | { method: 'system.typeText'; payload: { text: string } }
+  | { method: 'system.mouseMove'; payload: { x: number; y: number } }
+  | { method: 'system.mouseClick'; payload: null | { button?: MouseButton; double?: boolean } }
+  | { method: 'system.getCursorPoint'; payload: null }
+  | { method: 'system.getPixelColor'; payload: { x: number; y: number } }
   | { method: 'system.notify'; payload: { title: string; body: string } }
   | { method: 'system.getDisplays'; payload: null }
   | { method: 'system.captureScreen'; payload: { displayId?: string } }
+  | { method: 'host.info' | 'host.hideWindow' | 'host.returnToLauncher'; payload: null }
+  | { method: 'host.redirect'; payload: HostRedirectInput }
   | { method: 'lifecycle.subscribe'; payload: null }
-  | { method: 'context.current'; payload: null }
+  | { method: 'context.current' | 'context.activeWindow'; payload: null }
   | { method: 'shortcuts.current'; payload: null }
   | { method: 'config.get'; payload: null }
   | { method: 'config.set'; payload: { key: string; value: string | boolean | number } }
@@ -56,11 +104,14 @@ export type CapabilityRequest =
   | { method: 'ai.complete'; payload: { prompt: string } }
   | { method: 'clipboard.write'; payload: { text: string } }
   | { method: 'clipboard.readText'; payload: null }
-  | { method: 'clipboard.readImage' | 'clipboard.readFiles'; payload: null }
+  | { method: 'clipboard.readImage' | 'clipboard.readFiles' | 'clipboard.subscribe' | 'clipboard.unsubscribe'; payload: null }
   | { method: 'clipboard.writeImage'; payload: { dataUrl: string } }
   | { method: 'clipboard.writeFiles'; payload: { paths: string[] } }
+  | { method: 'clipboard.history'; payload: ClipboardHistoryQuery }
+  | { method: 'clipboard.readHistoryImage'; payload: { seq: number; thumbnail?: boolean } }
   | { method: 'files.select'; payload: { kind: 'file' | 'directory'; multiple: boolean } }
   | { method: 'files.openPath'; payload: { path: string } }
+  | { method: 'files.startDrag'; payload: { files: string[]; icon?: string } }
   | { method: 'external.open'; payload: { url: string } }
   | { method: 'subInput.show'; payload: { placeholder: string } }
   | { method: 'subInput.hide' | 'subInput.getText' | 'subInput.focus' | 'subInput.releaseFocus'; payload: null }

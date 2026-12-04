@@ -1,7 +1,24 @@
 // Private closed request/response schemas, not a package export or generic public API.
 import { BridgeWireError, measureUtf8, validateRequestInput } from './protocol.mjs'
 import { validateInvocationContext } from './invocation-context.mjs'
-export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'files.select', 'files.openPath', 'lifecycle.subscribe', 'context.current', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
+import { validPluginId } from '../runtime/manifest-v1.mjs'
+export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.getCursorPoint', 'system.getPixelColor', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'clipboard.history', 'clipboard.readHistoryImage', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.select', 'files.openPath', 'files.startDrag', 'host.info', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'lifecycle.subscribe', 'context.current', 'context.activeWindow', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
+const KEYBOARD_MODIFIERS = new Set(['ctrl', 'shift', 'alt', 'meta'])
+const KEYBOARD_SPECIAL_KEYS = new Set(['enter', 'tab', 'escape', 'space', 'backspace', 'delete', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right'])
+function isAllowedTapKey(value) {
+  if (typeof value !== 'string' || !value.length || value.length > 16) return false
+  const k = value.toLowerCase()
+  return /^[a-z0-9]$/.test(k) || /^f(?:[1-9]|1[0-2])$/.test(k) || KEYBOARD_SPECIAL_KEYS.has(k)
+}
+/** 拒绝受保护/危险系统快捷键：Ctrl+Alt+Del、Win+L、Win+R、Win+X、Alt+F4。 */
+function isForbiddenKeyCombo(keyName, modifiers) {
+  const k = keyName.toLowerCase()
+  const mods = new Set((modifiers ?? []).map(m => m.toLowerCase()))
+  if (k === 'delete' && mods.has('ctrl') && mods.has('alt')) return true
+  if (mods.has('meta') && (k === 'l' || k === 'r' || k === 'x')) return true
+  if (k === 'f4' && mods.has('alt')) return true
+  return false
+}
 const invalid = () => { throw new BridgeWireError('INVALID_REQUEST') }
 function exact(value, keys) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
@@ -86,10 +103,63 @@ export function validateCapabilityRequest(method, payload) {
   } else if (method === 'tasks.list' || method === 'tasks.subscribe') { if (payload !== null) invalid() }
   else if (method === 'tasks.remove') { exact(payload, ['code']); key(payload.code) }
   else if (method === 'tasks.complete') { exact(payload, ['executionId', 'error']); text(payload.executionId, 128); if (payload.error !== null) text(payload.error, 1024) }
-  else if (method === 'system.pasteText') { exact(payload, ['text']); text(payload.text, 65536); if (!payload.text || payload.text.includes('\0')) invalid() }
-  else if (method === 'system.pasteImage') { exact(payload, ['dataUrl']); text(payload.dataUrl, 15000000); if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.dataUrl)) invalid() }
-  else if (method === 'system.pasteFiles') { exact(payload, ['paths']); if (!Array.isArray(payload.paths) || !payload.paths.length || payload.paths.length > 256) invalid(); for (const path of payload.paths) { text(path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(path) || /[\u0000-\u001f]/u.test(path)) invalid() } }
-  else if (method === 'system.pasteClipboard') { if (payload !== null) invalid() }
+  else if (method === 'system.pasteText') {
+    exact(payload, ['text', ...(Object.hasOwn(payload ?? {}, 'mode') ? ['mode'] : [])])
+    text(payload.text, 65536)
+    if (!payload.text || payload.text.includes('\0')) invalid()
+    if (payload.mode !== undefined && !['wait', 'fire-and-forget'].includes(payload.mode)) invalid()
+  }
+  else if (method === 'system.pasteImage') {
+    exact(payload, ['dataUrl', ...(Object.hasOwn(payload ?? {}, 'mode') ? ['mode'] : [])])
+    text(payload.dataUrl, 15000000)
+    if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.dataUrl)) invalid()
+    if (payload.mode !== undefined && !['wait', 'fire-and-forget'].includes(payload.mode)) invalid()
+  }
+  else if (method === 'system.pasteFiles') {
+    exact(payload, ['paths', ...(Object.hasOwn(payload ?? {}, 'mode') ? ['mode'] : [])])
+    if (!Array.isArray(payload.paths) || !payload.paths.length || payload.paths.length > 256) invalid()
+    for (const path of payload.paths) { text(path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(path) || /[\u0000-\u001f]/u.test(path)) invalid() }
+    if (payload.mode !== undefined && !['wait', 'fire-and-forget'].includes(payload.mode)) invalid()
+  }
+  else if (method === 'system.pasteClipboard') {
+    if (payload !== null) {
+      exact(payload, [...(Object.hasOwn(payload ?? {}, 'mode') ? ['mode'] : [])])
+      if (payload.mode !== undefined && !['wait', 'fire-and-forget'].includes(payload.mode)) invalid()
+    }
+  }
+  else if (method === 'system.keyboardTap') {
+    exact(payload, ['key', ...(Object.hasOwn(payload ?? {}, 'modifiers') ? ['modifiers'] : [])])
+    if (!isAllowedTapKey(payload.key)) invalid()
+    if (payload.modifiers !== undefined) {
+      if (!Array.isArray(payload.modifiers) || payload.modifiers.length > 4) invalid()
+      const seen = new Set()
+      for (const m of payload.modifiers) {
+        if (typeof m !== 'string' || !KEYBOARD_MODIFIERS.has(m.toLowerCase()) || seen.has(m.toLowerCase())) invalid()
+        seen.add(m.toLowerCase())
+      }
+    }
+    if (isForbiddenKeyCombo(payload.key, payload.modifiers)) invalid()
+  }
+  else if (method === 'system.typeText') {
+    exact(payload, ['text'])
+    if (typeof payload.text !== 'string' || !payload.text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(payload.text)) invalid()
+    let chars = 0
+    for (const _ch of payload.text) { if (++chars > 4096) throw new BridgeWireError('LIMIT_EXCEEDED') }
+    text(payload.text, 16384)
+  }
+  else if (method === 'system.mouseMove' || method === 'system.getPixelColor') {
+    exact(payload, ['x', 'y'])
+    if (!Number.isSafeInteger(payload.x) || !Number.isSafeInteger(payload.y)
+      || payload.x < -32768 || payload.x > 32768 || payload.y < -32768 || payload.y > 32768) invalid()
+  }
+  else if (method === 'system.mouseClick') {
+    if (payload !== null) {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+        || Object.keys(payload).some(name => !['button', 'double'].includes(name))) invalid()
+      if (payload.button !== undefined && !['left', 'right', 'middle'].includes(payload.button)) invalid()
+      if (payload.double !== undefined && typeof payload.double !== 'boolean') invalid()
+    }
+  }
   else if (method === 'system.notify') { exact(payload, ['title', 'body']); text(payload.title, 240); text(payload.body, 4096); if (!payload.title.trim()) invalid() }
   else if (method === 'system.captureScreen') {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(name => name !== 'displayId')) invalid()
@@ -97,7 +167,58 @@ export function validateCapabilityRequest(method, payload) {
   }
   else if (method === 'files.select') { exact(payload, ['kind', 'multiple']); if (!['file', 'directory'].includes(payload.kind) || typeof payload.multiple !== 'boolean') invalid() }
   else if (method === 'files.openPath') { exact(payload, ['path']); text(payload.path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\|\/)/iu.test(payload.path) || /[\u0000-\u001f]/u.test(payload.path)) invalid() }
-  else if (['clipboard.readText', 'clipboard.readImage', 'clipboard.readFiles'].includes(method) || method === 'system.getDisplays' || method === 'lifecycle.subscribe' || method === 'context.current' || method === 'shortcuts.current' || method === 'config.get' || ['subInput.hide', 'subInput.getText', 'subInput.focus', 'subInput.releaseFocus'].includes(method)) { if (payload !== null) invalid() }
+  else if (method === 'files.startDrag') {
+    exact(payload, ['files', ...(Object.hasOwn(payload ?? {}, 'icon') ? ['icon'] : [])])
+    if (!Array.isArray(payload.files) || !payload.files.length || payload.files.length > 64) invalid()
+    for (const path of payload.files) {
+      text(path, 4096)
+      if (!/^[a-z]:[\\/]/iu.test(path)
+        || /[\u0000-\u001f\u007f]/u.test(path)
+        || path.slice(2).includes(':')
+        || path.slice(3).split(/[\\/]+/).includes('..')) invalid()
+    }
+    if (payload.icon !== undefined) {
+      text(payload.icon, 524288)
+      const isDataUrl = /^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.icon)
+      if (!isDataUrl) invalid()
+    }
+  }
+  else if (method === 'host.redirect') {
+    exact(payload, ['pluginId', 'featureId', ...(Object.hasOwn(payload ?? {}, 'context') ? ['context'] : [])])
+    if (!validPluginId(payload.pluginId)) invalid()
+    if (typeof payload.featureId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(payload.featureId) || payload.featureId.length > 64) invalid()
+    if (payload.context !== undefined) {
+      const ctx = payload.context
+      if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) invalid()
+      if (ctx.type === 'text') {
+        exact(ctx, ['type', 'text']); text(ctx.text, 32768)
+        if (!ctx.text.trim()) invalid()
+      } else if (ctx.type === 'files' || ctx.type === 'directories') {
+        exact(ctx, ['type', 'paths'])
+        if (!Array.isArray(ctx.paths) || !ctx.paths.length || ctx.paths.length > 64) invalid()
+        for (const p of ctx.paths) { text(p, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(p) || /[\u0000-\u001f\u007f]/u.test(p)) invalid() }
+      } else invalid()
+    }
+  }
+  else if (['clipboard.readText', 'clipboard.readImage', 'clipboard.readFiles', 'clipboard.subscribe', 'clipboard.unsubscribe'].includes(method) || method === 'system.getDisplays' || method === 'system.getCursorPoint' || method === 'host.info' || method === 'host.hideWindow' || method === 'host.returnToLauncher' || method === 'lifecycle.subscribe' || method === 'context.current' || method === 'context.activeWindow' || method === 'shortcuts.current' || method === 'config.get' || ['subInput.hide', 'subInput.getText', 'subInput.focus', 'subInput.releaseFocus'].includes(method)) { if (payload !== null) invalid() }
+  else if (method === 'clipboard.history') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+      || Object.keys(payload).some(name => !['sinceSeq', 'limit', 'types'].includes(name))) invalid()
+    if (payload.sinceSeq !== undefined && (!Number.isSafeInteger(payload.sinceSeq) || payload.sinceSeq < 0)) invalid()
+    if (payload.limit !== undefined && (!Number.isSafeInteger(payload.limit) || payload.limit < 1 || payload.limit > 50)) invalid()
+    if (payload.types !== undefined) {
+      if (!Array.isArray(payload.types) || payload.types.length < 1 || payload.types.length > 3
+        || payload.types.some(t => !['text', 'image', 'files'].includes(t))
+        || new Set(payload.types).size !== payload.types.length) invalid()
+    }
+  }
+  else if (method === 'clipboard.readHistoryImage') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+      || !Object.hasOwn(payload, 'seq')
+      || Object.keys(payload).some(name => !['seq', 'thumbnail'].includes(name))) invalid()
+    if (!Number.isSafeInteger(payload.seq) || payload.seq < 1) invalid()
+    if (payload.thumbnail !== undefined && typeof payload.thumbnail !== 'boolean') invalid()
+  }
   else if (method === 'clipboard.writeImage') { exact(payload, ['dataUrl']); text(payload.dataUrl, 15000000); if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.dataUrl)) invalid() }
   else if (method === 'clipboard.writeFiles') { exact(payload, ['paths']); if (!Array.isArray(payload.paths) || !payload.paths.length || payload.paths.length > 256) invalid(); for (const path of payload.paths) { text(path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(path) || /[\u0000-\u001f]/u.test(path)) invalid() } }
   else if (method === 'config.set') { exact(payload, ['key', 'value']); key(payload.key); if (!['string', 'boolean', 'number'].includes(typeof payload.value) || typeof payload.value === 'number' && !Number.isFinite(payload.value)) invalid() }
@@ -193,12 +314,69 @@ export function validateCapabilityResult(method, result) {
         || ![0, 90, 180, 270].includes(display.rotation) || typeof display.primary !== 'boolean') invalid()
     }
   } else if (method === 'system.captureScreen') { text(result, 15000000); if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(result)) invalid() }
+  else if (method === 'system.getCursorPoint') {
+    exact(result, ['x', 'y'])
+    if (!Number.isSafeInteger(result.x) || !Number.isSafeInteger(result.y)
+      || result.x < -32768 || result.x > 32768 || result.y < -32768 || result.y > 32768) invalid()
+  }
+  else if (method === 'system.getPixelColor') {
+    exact(result, ['hex', 'r', 'g', 'b', 'x', 'y'])
+    if (typeof result.hex !== 'string' || !/^#[0-9A-F]{6}$/.test(result.hex)) invalid()
+    for (const c of [result.r, result.g, result.b]) if (!Number.isSafeInteger(c) || c < 0 || c > 255) invalid()
+    if (!Number.isSafeInteger(result.x) || !Number.isSafeInteger(result.y)
+      || result.x < -32768 || result.x > 32768 || result.y < -32768 || result.y > 32768) invalid()
+  }
+  else if (method === 'host.info') {
+    exact(result, ['appName', 'appVersion', 'protocolMajor', 'platform', 'arch', 'supportedCapabilities'])
+    text(result.appName, 128); text(result.appVersion, 64); text(result.platform, 32); text(result.arch, 32)
+    if (!Number.isSafeInteger(result.protocolMajor) || result.protocolMajor < 1) invalid()
+    if (!Array.isArray(result.supportedCapabilities) || result.supportedCapabilities.length > 64) invalid()
+    for (const cap of result.supportedCapabilities) text(cap, 64)
+  }
   else if (method === 'clipboard.readText') text(result, 524288)
   else if (method === 'clipboard.readImage') { if (result !== null) { text(result, 15000000); if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(result)) invalid() } }
   else if (method === 'clipboard.readFiles') { if (!Array.isArray(result)) invalid(); for (const path of result) text(path, 32768) }
+  else if (method === 'clipboard.history') {
+    exact(result, ['entries', 'hasMore', 'latestSeq'])
+    if (!Array.isArray(result.entries) || result.entries.length > 50
+      || typeof result.hasMore !== 'boolean'
+      || !Number.isSafeInteger(result.latestSeq) || result.latestSeq < 0) invalid()
+    for (const item of result.entries) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) invalid()
+      const allowed = ['seq', 'kind', 'capturedAt', 'sourceApp', 'text', 'paths', 'width', 'height']
+      if (!['seq', 'kind', 'capturedAt'].every(k => Object.hasOwn(item, k))
+        || Object.keys(item).some(k => !allowed.includes(k))) invalid()
+      if (!Number.isSafeInteger(item.seq) || item.seq < 1
+        || !['text', 'image', 'files'].includes(item.kind)
+        || !Number.isSafeInteger(item.capturedAt) || item.capturedAt < 0) invalid()
+      if (item.sourceApp !== undefined) text(item.sourceApp, 256)
+      if (item.text !== undefined) text(item.text, 800_000)
+      if (item.paths !== undefined) {
+        if (!Array.isArray(item.paths) || item.paths.length > 256) invalid()
+        for (const p of item.paths) text(p, 32768)
+      }
+      if (item.width !== undefined && (!Number.isSafeInteger(item.width) || item.width < 0 || item.width > 65536)) invalid()
+      if (item.height !== undefined && (!Number.isSafeInteger(item.height) || item.height < 0 || item.height > 65536)) invalid()
+    }
+  }
+  else if (method === 'clipboard.readHistoryImage') {
+    if (result !== null) {
+      text(result, 15000000)
+      if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(result)) invalid()
+    }
+  }
   else if (method === 'files.select') { if (!Array.isArray(result)) invalid(); for (const path of result) text(path, 32768) }
   else if (method === 'context.current') {
     validateInvocationContext(result)
+  } else if (method === 'context.activeWindow') {
+    if (result !== null) {
+      exact(result, ['processName', 'className', 'title', 'pid', 'rect'])
+      text(result.processName, 256); text(result.className, 256); text(result.title, 1024)
+      if (!Number.isSafeInteger(result.pid) || result.pid < 0) invalid()
+      exact(result.rect, ['x', 'y', 'width', 'height'])
+      if (![result.rect.x, result.rect.y, result.rect.width, result.rect.height].every(Number.isSafeInteger)
+        || result.rect.width < 0 || result.rect.height < 0) invalid()
+    }
   } else if (method === 'shortcuts.current') {
     if (result !== null) text(result, 80)
   } else if (method === 'config.get') {

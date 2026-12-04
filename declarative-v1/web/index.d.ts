@@ -12,8 +12,21 @@ export interface PluginStorageBackup {
 }
 export interface TextContext { readonly type: 'text'; readonly source: 'launcher-input' | 'clipboard' | 'selected-text'; readonly text: string }
 export type InvocationContext = import('./invocation-context.mjs').InvocationContext
+export type WindowContextInfo = import('./capability-methods.mjs').WindowContextInfo
+export type ClipboardHistoryEntry = Readonly<import('./protocol.mjs').ClipboardHistoryEntry>
+export type ClipboardHistoryQuery = import('./capability-methods.mjs').ClipboardHistoryQuery
+export type ClipboardHistoryPage = import('./capability-methods.mjs').ClipboardHistoryPage
 export type PluginWindowCreateOptions = import('./capability-methods.mjs').PluginWindowCreateOptions
+export type PasteCallMode = import('./capability-methods.mjs').PasteCallMode
+export type KeyboardModifier = import('./capability-methods.mjs').KeyboardModifier
+export type MouseButton = import('./capability-methods.mjs').MouseButton
+export type CursorPoint = import('./capability-methods.mjs').CursorPoint
+export type PixelColorInfo = import('./capability-methods.mjs').PixelColorInfo
+export type HostInfo = import('./capability-methods.mjs').HostInfo
+export type RedirectContextInput = import('./capability-methods.mjs').RedirectContextInput
+export type HostRedirectInput = import('./capability-methods.mjs').HostRedirectInput
 export interface WebToolsCallOptions { readonly signal?: AbortSignal }
+export interface WebToolsPasteOptions extends WebToolsCallOptions { readonly mode?: PasteCallMode }
 export interface PluginSearchResult { readonly id: string; readonly title: string; readonly description?: string; readonly icon?: string }
 export interface PluginSearchSelection { readonly id: string; readonly query: string; readonly revision: number; readonly item: Required<PluginSearchResult> }
 export interface ScreenDisplayInfo { readonly id: string; readonly label: string; readonly bounds: Readonly<{ x: number; y: number; width: number; height: number }>; readonly workArea: Readonly<{ x: number; y: number; width: number; height: number }>; readonly scaleFactor: number; readonly rotation: 0 | 90 | 180 | 270; readonly primary: boolean }
@@ -42,7 +55,11 @@ export interface WebToolsConnection {
     onClose(listener: () => void): () => void
   }
   readonly ready: Promise<void>
-  readonly context: { current(options?: WebToolsCallOptions): Promise<InvocationContext | null>; onChange(listener: () => void): () => void }
+  readonly context: {
+    current(options?: WebToolsCallOptions): Promise<InvocationContext | null>
+    activeWindow(options?: WebToolsCallOptions): Promise<WindowContextInfo | null>
+    onChange(listener: () => void): () => void
+  }
   readonly shortcuts: { current(options?: WebToolsCallOptions): Promise<string | null> }
   readonly config: {
     get(options?: WebToolsCallOptions): Promise<Readonly<Record<string, string | boolean | number>>>
@@ -68,11 +85,28 @@ export interface WebToolsConnection {
   readonly system?: {
     readonly media: { transcode(input: import('./capability-methods.mjs').MediaTranscode, options?: WebToolsCallOptions): Promise<{ path: string } | null> }
     readonly browser: { open(url: string, options?: WebToolsCallOptions): Promise<{ id: string }>; step(input: import('./capability-methods.mjs').BrowserStep, options?: WebToolsCallOptions): Promise<string | null>; close(id: string, options?: WebToolsCallOptions): Promise<void> }
-    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsCallOptions): Promise<void>; pasteImage(dataUrl: string, options?: WebToolsCallOptions): Promise<void>; pasteFiles(paths: string[], options?: WebToolsCallOptions): Promise<void>; pasteClipboard(options?: WebToolsCallOptions): Promise<void>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string> }
-  readonly clipboard?: { readText(options?: WebToolsCallOptions): Promise<string>; writeText(text: string, options?: WebToolsCallOptions): Promise<void>; readImage(options?: WebToolsCallOptions): Promise<string | null>; writeImage(dataUrl: string, options?: WebToolsCallOptions): Promise<void>; readFiles(options?: WebToolsCallOptions): Promise<string[]>; writeFiles(paths: string[], options?: WebToolsCallOptions): Promise<void> }
+    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsPasteOptions): Promise<void>; pasteImage(dataUrl: string, options?: WebToolsPasteOptions): Promise<void>; pasteFiles(paths: string[], options?: WebToolsPasteOptions): Promise<void>; pasteClipboard(options?: WebToolsPasteOptions): Promise<void>; keyboardTap(key: string, modifiers?: KeyboardModifier[], options?: WebToolsCallOptions): Promise<void>; typeText(text: string, options?: WebToolsCallOptions): Promise<void>; mouseMove(x: number, y: number, options?: WebToolsCallOptions): Promise<void>; mouseClick(input?: { button?: MouseButton; double?: boolean }, options?: WebToolsCallOptions): Promise<void>; getCursorPoint(options?: WebToolsCallOptions): Promise<CursorPoint>; getPixelColor(x: number, y: number, options?: WebToolsCallOptions): Promise<PixelColorInfo>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string> }
+  readonly clipboard?: {
+    readText(options?: WebToolsCallOptions): Promise<string>
+    writeText(text: string, options?: WebToolsCallOptions): Promise<void>
+    readImage(options?: WebToolsCallOptions): Promise<string | null>
+    writeImage(dataUrl: string, options?: WebToolsCallOptions): Promise<void>
+    readFiles(options?: WebToolsCallOptions): Promise<string[]>
+    writeFiles(paths: string[], options?: WebToolsCallOptions): Promise<void>
+    history(input?: ClipboardHistoryQuery, options?: WebToolsCallOptions): Promise<ClipboardHistoryPage>
+    readHistoryImage(seq: number, input?: { thumbnail?: boolean }, options?: WebToolsCallOptions): Promise<string | null>
+    onChange(listener: (entry: ClipboardHistoryEntry) => void): () => void
+  }
   readonly files?: {
     select(input?: { kind?: 'file' | 'directory'; multiple?: boolean }, options?: WebToolsCallOptions): Promise<string[]>
     openPath(path: string, options?: WebToolsCallOptions): Promise<void>
+    startDrag(input: { files: string[]; icon?: string }, options?: WebToolsCallOptions): Promise<void>
+  }
+  readonly host: {
+    info(options?: WebToolsCallOptions): Promise<HostInfo>
+    hideWindow(options?: WebToolsCallOptions): Promise<void>
+    returnToLauncher(options?: WebToolsCallOptions): Promise<void>
+    redirect(input: HostRedirectInput, options?: WebToolsCallOptions): Promise<void>
   }
   readonly windows?: {
     readonly currentId: string

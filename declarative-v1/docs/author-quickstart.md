@@ -11,7 +11,7 @@
 **npm**
 
 ```powershell
-npm exec --yes --package=create-webtools-plugin@1.16.4 -- create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager npm --yes
+npm exec --yes --package=create-webtools-plugin@1.17.0 -- create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager npm --yes
 cd notes-demo
 npm install
 ```
@@ -19,7 +19,7 @@ npm install
 **pnpm**
 
 ```powershell
-pnpm create webtools-plugin@1.16.4 notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
+pnpm create webtools-plugin@1.17.0 notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
 cd notes-demo
 pnpm install
 ```

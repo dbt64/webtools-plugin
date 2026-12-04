@@ -41,17 +41,18 @@ try {
 
 | 想要做的事 | 公共接口 | 还需要什么 |
 | --- | --- | --- |
-| 读取入口内容和绑定的快捷键 | `context.current/onChange`、`shortcuts.current` | 匹配 Feature 声明。快捷键由用户配置 |
+| 读取入口内容、活动窗口与快捷键 | `context.current/onChange/activeWindow`、`shortcuts.current` | 匹配 Feature 声明（可选 `windowFilter`）。快捷键由用户配置 |
 | 显示宿主子输入和动态结果 | `subInput.show/onChange/hide`、`results.update/clear/onSelect` | 用输入事件给出的原始 `query` 和 `revision` 发布结果。异步处理时丢弃过期响应 |
 | 带类型设置 | `config.get/set` | `configuration` 声明及对应 `plugin.config.read/write` |
 | 私有 JSON、文件和备份 | `storage`、`storage.files`、`storage.backup` | 对应 `plugin.storage.read/write`；导入备份前说明替换范围 |
-| 子窗口与消息 | `windows.create/show/hide/close/postMessage`、`onMessage/onClosed` | `plugin.window.manage`；子窗口随所属 Feature 结束 |
-| 选择、打开文件 | `files.select/openPath` | `system.file.select` 或 `system.path.open`；由用户触发 |
-| 剪贴板 | `clipboard.readText/readImage/readFiles` 及对应写入方法 | `clipboard.current.read` 或 `clipboard.write`；按宿主要求确认 |
-| 通知、回到原应用粘贴、显示器与截图 | `system.notify/pasteText/getDisplays/captureScreen` | 分别使用 `system.notification`、`system.input.paste`、`system.screen.capture` |
+| 子窗口、悬浮窗与消息 | `windows.create/show/hide/close/postMessage`、`onMessage/onClosed` | `plugin.window.manage`；声明式悬浮窗见[悬浮窗指南](declarative-floating-window.md) |
+| 选择、打开与拖出文件 | `files.select/openPath/startDrag` | 分别使用 `system.file.select`、`system.path.open`、`system.file.drag`；需前台操作 |
+| 剪贴板读写与常驻历史事件流 | `clipboard.read*/write*`、`clipboard.history/readHistoryImage/onChange` | `clipboard.current.read`、`clipboard.write`（授权后前台手势直通）或 `clipboard.history.read`，见[剪贴板指南](clipboard-history-and-active-window.md) |
+| 通知、原子粘贴、输入模拟、取色与截图 | `system.notify`、`system.paste*`（支持 `mode: 'fire-and-forget'`）、`system.keyboardTap/typeText/mouseMove/mouseClick/getCursorPoint/getPixelColor/getDisplays/captureScreen` | 分别使用 `system.notification`、`system.input.paste`、`system.input.simulate`、`system.screen.capture`，详见[安全指南](native-input-and-navigation-safety.md) |
+| 宿主信息、藏窗与跨插件导航 | `host.info/hideWindow/returnToLauncher/redirect` | `host.info` 零权限；`hideWindow/returnToLauncher` 需 `plugin.window.manage`；`redirect` 需 `plugin.navigation` 与前台手势 |
 | 受控浏览器和媒体处理 | `system.browser`、`system.image`、`system.media` | 对应能力声明与用户操作，详见[工作流指南](p5-browser-media.md) |
-| 调用宿主共享 AI | `ai.complete({ prompt })` | `sharedAI.complete`、宿主已配置服务和用户确认 |
-| 登记、查看、删除定时任务 | `tasks.request/list/remove/onTrigger` | `plugin.tasks` 和用户确认，详见[定时任务指南](p5-scheduled-tasks.md) |
+| 调用宿主共享 AI | `ai.complete({ prompt })` | `sharedAI.complete`、宿主已配置服务与前台用户手势（Manager 授权后免重复弹窗），详见[手势与权限矩阵](gesture-and-permissions.md) |
+| 登记、查看、删除定时任务 | `tasks.request/list/remove/onTrigger` | `plugin.tasks` 和每次原生确认弹窗，详见[定时任务指南](p5-scheduled-tasks.md) |
 
 方法签名和错误码见 [Web SDK 类型](../web/index.d.ts)。[窗口和桌面 API](p4-api-guide.md)提供授权、返回值和前台触发细节。[私有存储指南](plugin-storage-guide.md)解释设置、备份和 Node 本地目录的边界。
 

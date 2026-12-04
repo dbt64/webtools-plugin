@@ -9,12 +9,16 @@
   "scripts": {
     "toolchain:check": "node scripts/sync-toolchain.mjs --check",
     "toolchain:sync": "node scripts/sync-toolchain.mjs",
-    "test": "node --experimental-transform-types --test --test-concurrency=2"
+    "test:types": "tsc --noEmit -p tsconfig.typecheck.json && node -e \"console.log('tsc typecheck passed')\"",
+    "test": "node --experimental-transform-types --test --test-concurrency=2 && pnpm run test:types"
   },
   "devDependencies": {
     "@types/node": "^24.5.2",
     "typescript": "~5.9.2",
     "vite": "^7.3.6",
     "yauzl": "3.4.0"
+  },
+  "dependencies": {
+    "webtools-plugin-sdk": "file:./declarative-v1"
   }
 }

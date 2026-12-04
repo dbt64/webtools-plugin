@@ -14,7 +14,10 @@ export interface CommandInvocation {
   readonly context: import('./web/invocation-context.mjs').InvocationContext | null
   readonly signal: AbortSignal
   readonly webtools: {
-    readonly context: { current(): Promise<CommandInvocation['context']> }
+    readonly context: {
+      current(): Promise<CommandInvocation['context']>
+      activeWindow(): Promise<import('./web/capability-methods.mjs').WindowContextInfo | null>
+    }
     readonly shortcuts: { current(): Promise<string | null> }
     readonly tasks: { request(input: import('./web/index.js').TaskRequest): Promise<import('./web/index.js').ScheduledTask>; list(): Promise<readonly import('./web/index.js').ScheduledTask[]>; remove(code: string): Promise<boolean> }
     readonly config: { get(): Promise<Readonly<Record<string, string | boolean | number>>>; set(key: string, value: string | boolean | number): Promise<void> }

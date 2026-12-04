@@ -6,7 +6,7 @@ import { packPlugin } from './src/pack.mjs'
 import { rejectCredentialLike } from './src/sensitive-content.mjs'
 import { LIMITS_V2, MANIFEST_VERSION_V2, ManifestV2ValidationError } from './runtime/manifest-v2.mjs'
 import { validatePackageV2 } from './runtime/package-v2.mjs'
-import { ManifestV3ValidationError, LIMITS_V3, MANIFEST_VERSION_V3, parseManifestV3 } from './runtime-v3/manifest-v3.mjs'
+import { CAPABILITIES_V3, ManifestV3ValidationError, LIMITS_V3, MANIFEST_VERSION_V3, parseManifestV3 } from './runtime-v3/manifest-v3.mjs'
 import { validatePackageV3 } from './runtime-v3/package-v3.mjs'
 import { packPluginV3, validatePluginSourceV3 } from './src/pack-v3.mjs'
 
@@ -15,7 +15,7 @@ export { ManifestV2ValidationError }
 
 export const MANIFEST_VERSION_V1 = 1
 export { LIMITS_V2, MANIFEST_VERSION_V2 }
-export { ManifestV3ValidationError, LIMITS_V3, MANIFEST_VERSION_V3, parseManifestV3 }
+export { CAPABILITIES_V3, ManifestV3ValidationError, LIMITS_V3, MANIFEST_VERSION_V3, parseManifestV3 }
 export { getPluginPaths } from './node.mjs'
 export const API_MAJOR_V1 = 1
 export const CAPABILITIES_V1 = Object.freeze([

@@ -14,13 +14,13 @@ export const LIMITS_V3 = Object.freeze({
   runtimeFiles: 49_999,
   dependencies: 2_000,
   features: 64,
-  capabilities: 20,
+  capabilities: 32,
   nodePreload: 16 * 1024 * 1024,
 })
 
-const CAPABILITIES = Object.freeze([
-  'manager.page', 'plugin.config.read', 'plugin.config.write', 'plugin.storage.read',
-  'plugin.storage.write', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'clipboard.current.read', 'system.file.select', 'system.path.open', 'system.notification', 'system.input.paste', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
+export const CAPABILITIES_V3 = Object.freeze([
+  'plugin.config.read', 'plugin.config.write', 'plugin.storage.read',
+  'plugin.storage.write', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'plugin.navigation', 'clipboard.current.read', 'clipboard.history.read', 'system.file.select', 'system.file.drag', 'system.path.open', 'system.notification', 'system.input.paste', 'system.input.simulate', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
 ])
 const ROLES = new Set(['web', 'node-preload', 'node-command', 'dependency', 'native-addon', 'helper', 'library', 'resource'])
 const MEDIA = new Set([
@@ -112,7 +112,7 @@ function hostContext(value) {
 
 function validateCapabilities(value) {
   const capabilities = array(value, LIMITS_V3.capabilities).map(capability => {
-    if (typeof capability !== 'string' || !CAPABILITIES.includes(capability)) reject('INVALID_CAPABILITY')
+    if (typeof capability !== 'string' || !CAPABILITIES_V3.includes(capability)) reject('INVALID_CAPABILITY')
     return capability
   })
   return unique(capabilities, item => item, 'INVALID_CAPABILITY').slice()
@@ -213,20 +213,45 @@ function validateDependencies(value, filesByPath) {
 }
 
 function validatePresentation(value = { type: 'window' }) {
-  object(value, ['type'], ['defaultWidth', 'defaultHeight', 'minWidth', 'minHeight', 'resizable', 'blurBehavior'])
+  object(value, ['type'], [
+    'defaultWidth', 'defaultHeight', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
+    'resizable', 'blurBehavior', 'windowStyle', 'chrome', 'focusable', 'alwaysOnTop', 'dock',
+  ])
   if (value.type !== 'command' && value.type !== 'window') reject('INVALID_FIELD')
   if (value.type === 'command') object(value, ['type'])
   const result = { type: value.type }
   if (value.type === 'window') {
+    if (value.windowStyle !== undefined) {
+      if (!['standard', 'floating'].includes(value.windowStyle)) reject('INVALID_FIELD')
+      result.windowStyle = value.windowStyle
+    }
     if (value.blurBehavior !== undefined && !['temporary-hide', 'background'].includes(value.blurBehavior)) reject('INVALID_FIELD')
-    result.blurBehavior = value.blurBehavior ?? 'temporary-hide'
+    result.blurBehavior = value.blurBehavior ?? (result.windowStyle === 'floating' ? 'background' : 'temporary-hide')
+    if (value.chrome !== undefined) {
+      if (!['host', 'frameless'].includes(value.chrome)) reject('INVALID_FIELD')
+      result.chrome = value.chrome
+    }
+    if (value.focusable !== undefined) {
+      if (typeof value.focusable !== 'boolean') reject('INVALID_FIELD')
+      result.focusable = value.focusable
+    }
+    if (value.alwaysOnTop !== undefined) {
+      if (typeof value.alwaysOnTop !== 'boolean') reject('INVALID_FIELD')
+      result.alwaysOnTop = value.alwaysOnTop
+    }
+    if (value.dock !== undefined) {
+      if (!['none', 'right'].includes(value.dock)) reject('INVALID_FIELD')
+      result.dock = value.dock
+    }
   }
-  for (const key of ['defaultWidth', 'defaultHeight', 'minWidth', 'minHeight']) {
+  for (const key of ['defaultWidth', 'defaultHeight', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight']) {
     if (value[key] !== undefined) {
       if (!Number.isInteger(value[key]) || value[key] < 1 || value[key] > 32768) reject('INVALID_FIELD')
       result[key] = value[key]
     }
   }
+  if (result.minWidth !== undefined && result.maxWidth !== undefined && result.minWidth > result.maxWidth) reject('INVALID_FIELD')
+  if (result.minHeight !== undefined && result.maxHeight !== undefined && result.minHeight > result.maxHeight) reject('INVALID_FIELD')
   if (value.resizable !== undefined) {
     if (typeof value.resizable !== 'boolean') reject('INVALID_FIELD')
     result.resizable = value.resizable
@@ -234,8 +259,33 @@ function validatePresentation(value = { type: 'window' }) {
   return Object.freeze(result)
 }
 
+function validateWindowFilter(value) {
+  object(value, [], ['processNames', 'classNames'])
+  const parseFilterItem = item => {
+    const raw = string(item, 1, 128)
+    // 禁止任何 ASCII 控制字符（含 \t/\n/\r），避免污染跨进程匹配与日志
+    if (/[\u0000-\u001f\u007f]/u.test(raw)) reject('INVALID_FIELD')
+    const trimmed = raw.trim()
+    if (!trimmed) reject('INVALID_FIELD')
+    return trimmed
+  }
+  let processNames
+  let classNames
+  if (value.processNames !== undefined) {
+    processNames = unique(array(value.processNames, 32, 1).map(parseFilterItem), item => item.toLowerCase()).sort()
+  }
+  if (value.classNames !== undefined) {
+    classNames = unique(array(value.classNames, 32, 1).map(parseFilterItem), item => item.toLowerCase()).sort()
+  }
+  if (!processNames && !classNames) reject('INVALID_FIELD')
+  return Object.freeze({
+    ...(processNames ? { processNames: Object.freeze(processNames) } : {}),
+    ...(classNames ? { classNames: Object.freeze(classNames) } : {}),
+  })
+}
+
 function validateFeature(value, id, filesByPath, requestedCapabilities, runtimeKind) {
-  object(value, ['id', 'title', 'entry'], ['description', 'commands', 'icon', 'acceptedContexts', 'requiredCapabilities', 'presentation', 'mcpTool'])
+  object(value, ['id', 'title', 'entry'], ['description', 'commands', 'icon', 'acceptedContexts', 'windowFilter', 'requiredCapabilities', 'presentation', 'mcpTool'])
   if (typeof value.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value.id) || value.id.length > 64) reject('INVALID_FIELD')
   const title = string(value.title, 1, 80)
   const feature = { id: value.id, title }
@@ -305,6 +355,9 @@ function validateFeature(value, id, filesByPath, requestedCapabilities, runtimeK
     })
     feature.acceptedContexts = Object.freeze(contexts)
   } else feature.acceptedContexts = Object.freeze([])
+  if (value.windowFilter !== undefined) {
+    feature.windowFilter = validateWindowFilter(value.windowFilter)
+  }
   if (value.icon !== undefined) {
     object(value.icon, ['kind', value.icon.kind === 'host' ? 'key' : 'path'])
     if (value.icon.kind === 'host') {

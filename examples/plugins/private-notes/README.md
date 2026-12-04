@@ -16,7 +16,7 @@ To rebuild from the extracted Author Kit, run the following from its root:
 mkdir notes-tooling
 cd notes-tooling
 npm init -y
-npm install --save-dev "file:../artifacts/webtools-plugin-sdk-1.16.4.tgz"
+npm install --save-dev "file:../artifacts/webtools-plugin-sdk-1.17.0.tgz"
 npm exec -- webtools-plugin validate ../examples/private-notes --host-version 0.1.0
 npm exec -- webtools-plugin pack ../examples/private-notes --out private-notes.wtplugin --host-version 0.1.0
 npm exec -- webtools-plugin inspect private-notes.wtplugin --host-version 0.1.0

@@ -38,6 +38,39 @@ export function createBridgeConnection(facade) {
   const pending = new Set()
   const lifecycleState = new Map()
   let lifecycleSubscription
+  // 剪贴板订阅三端不变量（SDK 侧）：
+  // I1. 只要本客户端存在监听者且同步成功，clipboardSubscribed === true 与宿主订阅态一致；
+  // I2. 监听者清空后必须向宿主退订并置 clipboardSubscribed = false；
+  // I3. subscribe/unsubscribe RPC 失败时必须回滚保持调用前的 clipboardSubscribed，且清除调度锁以便后续重试不被短路。
+  let clipboardSubscribed = false
+  let clipboardSyncScheduled = false
+  let clipboardSyncChain = Promise.resolve()
+  function syncClipboardSubscription() {
+    if (clipboardSyncScheduled) return
+    clipboardSyncScheduled = true
+    // 通过微任务合并同一事件循环内的注册与退订，避免同步 onChange + off 触发无意义 RPC
+    clipboardSyncChain = clipboardSyncChain.then(async () => {
+      clipboardSyncScheduled = false
+      const desired = !closed && (eventListeners.get('clipboard.changed')?.size ?? 0) > 0
+      if (desired === clipboardSubscribed) return
+      await ready
+      const target = !closed && (eventListeners.get('clipboard.changed')?.size ?? 0) > 0
+      if (target === clipboardSubscribed) return
+      const previous = clipboardSubscribed
+      try {
+        await capability(target ? 'clipboard.subscribe' : 'clipboard.unsubscribe', null)
+        clipboardSubscribed = target
+      } catch {
+        // I3：同步失败必须回滚至调用前状态，不短路后续重试
+        clipboardSubscribed = previous
+        clipboardSyncScheduled = false
+        return
+      }
+      // 若同步在途期间本地监听状态再次变化，立即排程下一轮对齐以守住 I1/I2
+      const after = !closed && (eventListeners.get('clipboard.changed')?.size ?? 0) > 0
+      if (after !== clipboardSubscribed) syncClipboardSubscription()
+    }).catch(() => { clipboardSyncScheduled = false })
+  }
   function enableLifecycle() {
     lifecycleSubscription ??= capability('lifecycle.subscribe', null).then(() => undefined)
     lifecycleSubscription.catch(() => {})
@@ -87,11 +120,21 @@ export function createBridgeConnection(facade) {
     }) } catch { /* Older hosts have no lifecycle event stream. */ }
     let removeWindowMessage = () => {}
     let removeWindowClosed = () => {}
+    let removeClipboardChanged = () => {}
     if (facade.capabilityNamespaces?.includes('windows')) {
       removeWindowMessage = facade.onEvent('window.message', payload => dispatchEvent('window.message', payload))
       removeWindowClosed = facade.onEvent('window.closed', payload => dispatchEvent('window.closed', payload.id))
     }
-    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removeWindowMessage(); removeWindowClosed() }
+    if (facade.capabilityNamespaces?.includes('clipboard')) {
+      try {
+        removeClipboardChanged = facade.onEvent('clipboard.changed', payload => {
+          if (payload && typeof payload === 'object') {
+            dispatchEvent('clipboard.changed', Object.freeze({ ...payload, ...(Array.isArray(payload.paths) ? { paths: Object.freeze([...payload.paths]) } : {}) }))
+          }
+        })
+      } catch { /* Older hosts do not expose clipboard change events. */ }
+    }
+    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removeWindowMessage(); removeWindowClosed(); removeClipboardChanged() }
   }
   const ready = Promise.resolve().then(async () => {
     if (!available) throw safeError('NOT_AVAILABLE')
@@ -106,8 +149,13 @@ export function createBridgeConnection(facade) {
     try { validateCapabilityRequest(method, payload) } catch (error) { throw safeError(error.code ?? 'INVALID_REQUEST') }
     const result = await request(method, payload, options)
     try { validateCapabilityResult(method, result) } catch { throw safeError('INTERNAL_ERROR') }
-    if (method === 'context.current') return result === null ? null : Object.freeze({ ...result })
-    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.notify', 'clipboard.writeImage', 'clipboard.writeFiles', 'files.openPath', 'config.set', 'storage.set', 'storage.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
+    if (method === 'context.activeWindow') {
+      if (result === null) return null
+      return Object.freeze({ ...result, ...(result.rect && typeof result.rect === 'object' ? { rect: Object.freeze({ ...result.rect }) } : {}) })
+    }
+    if (method === 'context.current' || method === 'system.getCursorPoint' || method === 'system.getPixelColor') return result === null ? null : Object.freeze({ ...result })
+    if (method === 'host.info') return Object.freeze({ ...result, supportedCapabilities: Object.freeze([...result.supportedCapabilities]) })
+    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.notify', 'clipboard.writeImage', 'clipboard.writeFiles', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.openPath', 'files.startDrag', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'config.set', 'storage.set', 'storage.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
   }
   const publicClient = Object.freeze({ ready,
     tasks: Object.freeze({
@@ -135,7 +183,11 @@ export function createBridgeConnection(facade) {
       onHide: listener => subscribeLifecycle('hide', listener),
       onClose: listener => publicClient.onClose(listener),
     }),
-    context: Object.freeze({ current: options => capability('context.current', null, options), onChange: listener => subscribe('context.changed', listener) }),
+    context: Object.freeze({
+      current: options => capability('context.current', null, options),
+      activeWindow: options => capability('context.activeWindow', null, options),
+      onChange: listener => subscribe('context.changed', listener),
+    }),
     shortcuts: Object.freeze({ current: options => capability('shortcuts.current', null, options) }),
     config: Object.freeze({ get: options => capability('config.get', null, options),
       set: (key, value, options) => capability('config.set', { key, value }, options) }),
@@ -154,12 +206,40 @@ export function createBridgeConnection(facade) {
       }),
     }),
     ...(namespaces.includes('ai') ? { ai: Object.freeze({ complete: (input, options) => capability('ai.complete', input, options) }) } : {}),
-    ...(namespaces.includes('clipboard') ? { clipboard: Object.freeze({ readText: options => capability('clipboard.readText', null, options), writeText: (text, options) => capability('clipboard.write', { text }, options), readImage: options => capability('clipboard.readImage', null, options), writeImage: (dataUrl, options) => capability('clipboard.writeImage', { dataUrl }, options), readFiles: options => capability('clipboard.readFiles', null, options), writeFiles: (paths, options) => capability('clipboard.writeFiles', { paths }, options) }) } : {}),
-    ...(namespaces.includes('system') ? { system: Object.freeze({ media: Object.freeze({ transcode: (input, options) => capability('system.mediaTranscode', input, options) }), browser: Object.freeze({ open: (url, options) => capability('system.browserOpen', { url }, options), step: (input, options) => capability('system.browserStep', input, options), close: (id, options) => capability('system.browserClose', { id }, options) }), image: Object.freeze({ transform: (input, options) => capability('system.imageTransform', { quality: 85, ...input }, options) }), notify: (title, body = '', options) => capability('system.notify', { title, body }, options), pasteText: (text, options) => capability('system.pasteText', { text }, options), pasteImage: (dataUrl, options) => capability('system.pasteImage', { dataUrl }, options), pasteFiles: (paths, options) => capability('system.pasteFiles', { paths }, options), pasteClipboard: options => capability('system.pasteClipboard', null, options), getDisplays: options => capability('system.getDisplays', null, options), captureScreen: (input = {}, options) => capability('system.captureScreen', input, options) }) } : {}),
+    ...(namespaces.includes('clipboard') ? { clipboard: Object.freeze({
+      readText: options => capability('clipboard.readText', null, options),
+      writeText: (text, options) => capability('clipboard.write', { text }, options),
+      readImage: options => capability('clipboard.readImage', null, options),
+      writeImage: (dataUrl, options) => capability('clipboard.writeImage', { dataUrl }, options),
+      readFiles: options => capability('clipboard.readFiles', null, options),
+      writeFiles: (paths, options) => capability('clipboard.writeFiles', { paths }, options),
+      history: (input = {}, options) => capability('clipboard.history', input, options),
+      readHistoryImage: (seq, input = {}, options) => capability('clipboard.readHistoryImage', { seq, ...(input?.thumbnail !== undefined ? { thumbnail: input.thumbnail } : {}) }, options),
+      onChange(listener) {
+        const off = subscribe('clipboard.changed', listener)
+        if (!closed && (eventListeners.get('clipboard.changed')?.size ?? 0) > 0) {
+          syncClipboardSubscription()
+        }
+        return () => {
+          off()
+          if (!closed && (eventListeners.get('clipboard.changed')?.size ?? 0) === 0) {
+            syncClipboardSubscription()
+          }
+        }
+      },
+    }) } : {}),
+    ...(namespaces.includes('system') ? { system: Object.freeze({ media: Object.freeze({ transcode: (input, options) => capability('system.mediaTranscode', input, options) }), browser: Object.freeze({ open: (url, options) => capability('system.browserOpen', { url }, options), step: (input, options) => capability('system.browserStep', input, options), close: (id, options) => capability('system.browserClose', { id }, options) }), image: Object.freeze({ transform: (input, options) => capability('system.imageTransform', { quality: 85, ...input }, options) }), notify: (title, body = '', options) => capability('system.notify', { title, body }, options), pasteText: (text, options) => capability('system.pasteText', options?.mode === undefined ? { text } : { text, mode: options.mode }, options), pasteImage: (dataUrl, options) => capability('system.pasteImage', options?.mode === undefined ? { dataUrl } : { dataUrl, mode: options.mode }, options), pasteFiles: (paths, options) => capability('system.pasteFiles', options?.mode === undefined ? { paths } : { paths, mode: options.mode }, options), pasteClipboard: options => capability('system.pasteClipboard', options?.mode === undefined ? null : { mode: options.mode }, options), keyboardTap: (key, modifiers, options) => capability('system.keyboardTap', modifiers === undefined ? { key } : { key, modifiers }, options), typeText: (text, options) => capability('system.typeText', { text }, options), mouseMove: (x, y, options) => capability('system.mouseMove', { x, y }, options), mouseClick: (input, options) => capability('system.mouseClick', input === undefined ? null : input, options), getCursorPoint: options => capability('system.getCursorPoint', null, options), getPixelColor: (x, y, options) => capability('system.getPixelColor', { x, y }, options), getDisplays: options => capability('system.getDisplays', null, options), captureScreen: (input = {}, options) => capability('system.captureScreen', input, options) }) } : {}),
     ...(namespaces.includes('files') ? { files: Object.freeze({
       select: (input = {}, options) => capability('files.select', { kind: input.kind ?? 'file', multiple: input.multiple ?? false }, options),
       openPath: (path, options) => capability('files.openPath', { path }, options),
+      startDrag: (input, options) => capability('files.startDrag', input?.icon === undefined ? { files: input?.files } : { files: input.files, icon: input.icon }, options),
     }) } : {}),
+    host: Object.freeze({
+      info: options => capability('host.info', null, options),
+      hideWindow: options => capability('host.hideWindow', null, options),
+      returnToLauncher: options => capability('host.returnToLauncher', null, options),
+      redirect: (input, options) => capability('host.redirect', input, options),
+    }),
     ...(namespaces.includes('windows') ? { windows: Object.freeze({
       currentId: facade.windowId ?? 'main',
       create: (input = {}, options) => capability('window.create', input, options),

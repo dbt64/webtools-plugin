@@ -1,4 +1,4 @@
-import type { PluginManifestV1 } from '../types.d.ts'
+import type { PluginManifestV1, PluginManifestV3 } from '../types.d.ts'
 
 const valid = {
   manifestVersion: 1,
@@ -24,3 +24,30 @@ const executableType: PluginManifestV1['type'] = 'javascript'
 const internalPath: PluginManifestV1 = { ...valid, installPath: 'C:/host/plugin' }
 void executableType
 void internalPath
+
+const validV3: PluginManifestV3 = {
+  manifestVersion: 3,
+  id: 'org.example.v3-typecheck',
+  name: 'V3 Typecheck',
+  description: 'Validates windowFilter and mcpTool on PluginManifestV3',
+  author: { name: 'Example' },
+  version: '1.0.0',
+  api: { apiMajor: 1, minHostVersion: '0.1.0' },
+  type: 'plugin',
+  requestedCapabilities: [],
+  runtime: { kind: 'node', preload: 'runtime/preload.cjs' },
+  compatibility: { platforms: ['win32'], architectures: ['x64'] },
+  features: [
+    {
+      id: 'inspect',
+      title: 'Inspect',
+      entry: { kind: 'node-command', module: 'commands/inspect.cjs' },
+      mcpTool: { inputSchema: { type: 'object' }, outputSchema: { type: 'object' } },
+      windowFilter: { processNames: ['code.exe'], classNames: ['Chrome_WidgetWin_1'] },
+    },
+  ],
+  runtimeFiles: [{ path: 'commands/inspect.cjs', role: 'node-command', mediaType: 'text/javascript' }],
+  dependencies: [],
+  package: { format: 'wtplugin', packageVersion: 1 },
+}
+void validV3

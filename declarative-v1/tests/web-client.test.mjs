@@ -43,7 +43,7 @@ test('new SDK still connects to a pre-P5 event allowlist and reports tasks as un
 test('public browser client exposes readiness/close and unprivileged typed families; privileged namespaces are absent without authority', async () => {
   assert.ok(module)
   const h = harness(); await h.client.publicClient.ready
-  assert.deepEqual(Object.keys(h.client.publicClient).sort(), ['config', 'context', 'lifecycle', 'onClose', 'ready', 'results', 'shortcuts', 'storage', 'subInput', 'tasks'])
+  assert.deepEqual(Object.keys(h.client.publicClient).sort(), ['config', 'context', 'host', 'lifecycle', 'onClose', 'ready', 'results', 'shortcuts', 'storage', 'subInput', 'tasks'])
   const publicEntry = await import('webtools-plugin-sdk/web')
   assert.deepEqual(Object.keys(publicEntry), ['connectWebTools'])
   await assert.rejects(publicEntry.connectWebTools().ready, error => error.code === 'NOT_AVAILABLE' && error.retryable === false)
@@ -130,4 +130,82 @@ test('lifecycle subscriptions replay current state, unsubscribe, and stop after 
   assert.deepEqual(received, [1])
   close(); assert.equal(closed, 1)
   assert.equal(events.size, 0)
+})
+
+test('context.activeWindow deeply freezes returned object including nested rect', async () => {
+  let nextResult = {
+    processName: 'Code.exe',
+    className: 'Chrome_WidgetWin_1',
+    title: 'WebTools',
+    pid: 1234,
+    rect: { x: 10, y: 20, width: 1280, height: 720 },
+  }
+  const facade = {
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    submit: method => {
+      assert.equal(method, 'context.activeWindow')
+      return { response: Promise.resolve({ ok: true, result: nextResult }), cancel() {} }
+    },
+  }
+  const { publicClient: api, dispose } = module.createBridgeConnection(facade)
+  try {
+    await api.ready
+    const win = await api.context.activeWindow()
+    assert.equal(Object.isFrozen(win), true)
+    assert.equal(Object.isFrozen(win.rect), true)
+    assert.throws(() => { win.rect.x = 999 }, TypeError)
+    nextResult = null
+    assert.equal(await api.context.activeWindow(), null)
+  } finally {
+    dispose()
+  }
+})
+
+test('clipboard.onChange rolls back on subscribe failure and retries cleanly on subsequent subscribe (A4/I3)', async () => {
+  const calls = []
+  let failSubscribe = true
+  let emitClipboard = () => {}
+  const facade = {
+    capabilityNamespaces: ['clipboard'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: (name, fn) => {
+      if (name === 'clipboard.changed') emitClipboard = fn
+      return () => {}
+    },
+    submit: method => {
+      calls.push(method)
+      if (method === 'clipboard.subscribe' && failSubscribe) {
+        return { response: Promise.resolve({ ok: false, error: { code: 'NOT_AVAILABLE' } }), cancel() {} }
+      }
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const { publicClient: api, dispose } = module.createBridgeConnection(facade)
+  try {
+    await api.ready
+    const received = []
+    // 第一次订阅失败后不得将 clipboardSubscribed 误标为 true 或短路后续重试
+    const off1 = api.clipboard.onChange(entry => received.push(entry.seq))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(calls, ['clipboard.subscribe'])
+
+    // 恢复后端后再次订阅必须重新触发 clipboard.subscribe 并成功收到事件
+    failSubscribe = false
+    const off2 = api.clipboard.onChange(entry => received.push(entry.seq))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(calls, ['clipboard.subscribe', 'clipboard.subscribe'])
+
+    emitClipboard({ seq: 7, kind: 'text', capturedAt: 1700000000007, text: 'ok' })
+    assert.deepEqual(received, [7, 7])
+
+    // 全部退订后触发 clipboard.unsubscribe
+    off1()
+    off2()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(calls, ['clipboard.subscribe', 'clipboard.subscribe', 'clipboard.unsubscribe'])
+  } finally {
+    dispose()
+  }
 })

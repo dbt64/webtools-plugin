@@ -5,7 +5,7 @@
 This standalone SDK supports declarative Manifest v1 authoring, bounded Manifest v2 preflight, production Web/Node Manifest v3 authoring, and deterministic `.wtplugin` packing. Runtime v3 packing materializes the production dependency graph from npm or pnpm `node_modules`, including nested and scoped packages, native addons, and declared helper resources. WebTools validates the `.wtplugin` again at installation.
 
 ```sh
-npm install --save-dev webtools-plugin-sdk@1.16.4
+npm install --save-dev webtools-plugin-sdk@1.17.0
 ```
 
 Install the SDK as a production dependency for Node plugins that import it at runtime. Local SDK tarballs are also supported.
@@ -45,7 +45,7 @@ pnpm exec webtools-plugin create basic-plugin --host-version 0.1.0
 Then, from `basic-plugin/`, install the same local SDK tarball and use the generated scripts:
 
 ```powershell
-pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.16.4.tgz
+pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.17.0.tgz
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run validate
@@ -94,27 +94,27 @@ When a hidden Feature window is reopened with a new invocation, `context.onChang
 
 An accepted context may use `{ type: 'text', sources: ['selected-text'], textMatch: 'http-url' }`. This single closed rule refines local NativeHost discovery; no plugin matcher code or selection disclosure to Electron is used for discovery. Omission preserves ordinary text matching. The rule filters bounded HTTP(S) URL shapes, not full IDNA validity or DNS reachability, and the Host rechecks invocation, URL safety and current grants after explicit activation. An older Native peer omits a conditional Feature instead of broadening it.
 
-Node Commands may use the optional `invocation.webtools.external?.open(url)` with the existing `external.open` capability. Each current activation supplies at most one Host-mediated external-open gesture. URLs are HTTP(S) only, bounded, and credential-free; old Hosts may omit the API. See the [real Selected Text Actions example](../../../examples/plugins/selected-text-actions/README.md) and [full author contract](../../../docs/plugin-development.md#selected-text-action-matching-sdk-180). The example bundles the public adapter; installing the SDK in an author directory alone does not make it available inside an installed Command.
+Node Commands may use the optional `invocation.webtools.external?.open(url)` with the existing `external.open` capability. Each current activation supplies at most one Host-mediated external-open gesture. URLs are HTTP(S) only, bounded, and credential-free; old Hosts may omit the API. See the [Selected Text Actions example](https://github.com/dbt64/webtools-plugin/blob/main/examples/plugins/selected-text-actions/README.md) and [Manifest & context guide](docs/author-manifest.md). The example bundles the public adapter; installing the SDK in an author directory alone does not make it available inside an installed Command.
 
 ### Optional Node Command text result (1.7.0)
 
 `defineCommand` accepts void or `{ kind: 'text', text: string }` (including async returns). A Selected Text Super Panel command may return one bounded plain-text Quick Result when the Host provides `invocation.resultTarget === 'super-panel'`. Guard that optional field and return void for older Hosts and other surfaces. This adds no Manifest field, new permission, clipboard effect or Web result UI.
 
-Text allows at most 8,192 Unicode scalars and 32,768 UTF-8 bytes, with CRLF/CR normalized to LF; whitespace-only strings, unpaired surrogates, unsupported controls and extra fields are rejected. The Host releases results only after successful execution, owned Utility cleanup and current-source revalidation. Cancellation and cleanup failure discard results. Already accepted inert Native text survives normal Electron idle exit; pending work does not survive a Pipe disconnect. Approved development builds use the same path with separate development evidence. See the [Quick Result author contract](../../../docs/plugin-development.md#optional-super-panel-quick-result-sdk-170) for lifecycle and Shared AI confirmation details.
+Text allows at most 8,192 Unicode scalars and 32,768 UTF-8 bytes, with CRLF/CR normalized to LF; whitespace-only strings, unpaired surrogates, unsupported controls and extra fields are rejected. The Host releases results only after successful execution, owned Utility cleanup and current-source revalidation. Cancellation and cleanup failure discard results. Already accepted inert Native text survives normal Electron idle exit; pending work does not survive a Pipe disconnect. Approved development builds use the same path with separate development evidence. See the [SDK API & runtime guide](docs/author-runtime.md) for Quick Result and runtime lifecycle details.
 
-Manifest v3 Features may declare `presentation: { "type": "window" }` with optional `defaultWidth`, `defaultHeight`, `minWidth`, `minHeight` and `resizable`. Omitted presentation normalizes to `window`. Window Features open in independent BrowserWindows of the existing WebTools Electron Host; Manager remains a management surface. `presentation: { "type": "command" }` supports a Node `entry: { "kind": "node-command", "module": "resources/command.cjs" }` inventoried with role `node-command`. Use `defineCommand` from the Node entry to export an async/void handler. Web/HTML command execution is unsupported; no hidden window is used. Invocation surface (Manager/Launcher/future Super Panel) is independent of presentation. See [Runtime and Surface Lifecycle](../../../docs/plugin-runtime.md).
+Manifest v3 Features may declare `presentation: { "type": "window" }` with optional `defaultWidth`, `defaultHeight`, `minWidth`, `minHeight`, `maxWidth`, `maxHeight`, `resizable`, `blurBehavior`, `windowStyle`, `chrome`, `focusable`, `alwaysOnTop`, and `dock`. Omitted presentation normalizes to `window`. Window Features open in independent BrowserWindows of the existing WebTools Electron Host; Manager remains a management surface. `presentation: { "type": "command" }` supports a Node `entry: { "kind": "node-command", "module": "resources/command.cjs" }` inventoried with role `node-command`. Use `defineCommand` from the Node entry to export an async/void handler. Web/HTML command execution is unsupported; no hidden window is used. Invocation surface (Manager/Launcher/Super Panel) is independent of presentation. See [declarative floating window guide](docs/declarative-floating-window.md) and [author runtime guide](docs/author-runtime.md).
 
 For a standard Web plugin, declare `runtime: { "kind": "web" }`, each HTML feature entry, and the complete package-local Web file list under `runtimeFiles`. For a Node plugin, use `runtime: { "kind": "node", "preload": "runtime/preload.cjs" }` and include that CJS preload in `runtimeFiles`. The package's production `dependencies`, `optionalDependencies`, and `peerDependencies` are resolved and materialized into the archive by `webtools-plugin pack`; do not copy pnpm symlinks into the manifest by hand. The SDK keeps the package manager's physical layout out of the installed archive.
 
 The host validator verifies the exact archive inventory, package identity/version, native PE architecture, ABI declaration, and package hash again at install. A Node plugin install/update is a local-code trust decision. Files such as `.node`, `.exe`, `.dll`, helper binaries, and resources are packaged as declared files; installation never executes them. A Node preload can use standard `node:` modules and `child_process`, but this is not an OS sandbox against other files visible to the same Windows user. ESM-only runtime dependencies should be loaded with `await import('package')` from the CommonJS preload entry.
 
-Manifest v3 does not declare `network.mode`, `network.domains`, or WASM execution requirements. Browser networking follows Chromium CORS/TLS; localStorage/IndexedDB use a persistent plugin-isolated Session; Workers and WASM are standard runtime features. `process.env.WEBTOOLS_PLUGIN_DATA` identifies the stable plugin-local data folder for Node preloads. The existing `webtools-plugin-sdk/web` bridge remains the typed API for context, PluginStore, Shared AI, and clipboard; it never returns provider credentials or Manager IPC authority.
+Manifest v3 does not declare `network.mode`, `network.domains`, or WASM execution requirements. Browser networking follows Chromium CORS/TLS; localStorage/IndexedDB use a persistent plugin-isolated Session; Workers and WASM are standard runtime features. `process.env.WEBTOOLS_PLUGIN_DATA` identifies the stable plugin-local data folder for Node preloads. The existing `webtools-plugin-sdk/web` bridge remains the typed API for context, PluginStore, Shared AI, clipboard, desktop automation, and host navigation; it never returns provider credentials or Manager IPC authority.
 
-See the complete author setup, CLI reference, manifest contract, troubleshooting, and manual install steps in [the plugin development guide](../../../docs/plugin-development.md).
+See the complete author setup, CLI reference, manifest contract, troubleshooting, and manual install steps in [the plugin author guide](docs/author-guide.md) and [workflow guide](docs/author-workflow.md).
 
 ## Browser connection entry
 
-`webtools-plugin-sdk/web` is a browser-only entry for the isolated Web Plugin runtime. It provides readiness, runtime-close notification and four typed capability families:
+`webtools-plugin-sdk/web` is a browser-only entry for the isolated Web Plugin runtime. It provides readiness, runtime-close notification and typed capability families:
 
 ```js
 import { connectWebTools } from 'webtools-plugin-sdk/web'
@@ -125,29 +125,31 @@ const unsubscribe = webtools.onClose(() => {
   // Stop plugin-local work when the runtime closes.
 })
 const context = await webtools.context.current() // Readonly invocation text or null.
+const activeWindow = await webtools.context.activeWindow() // Active external window snapshot or null.
 await webtools.storage.set('note', { text: 'Hello' })
 const note = await webtools.storage.get('note')
 const keys = await webtools.storage.list('note')
 await webtools.storage.delete('note')
 // Optional namespaces exist only for the declared, currently granted active Feature.
-// Call from an explicit foreground user action; Host confirmation is required each time.
+// Once granted in Manager, clipboard.write / external.open / sharedAI.complete run directly under a foreground user gesture;
+// only tasks.request prompts a per-call confirmation dialog.
 const abortController = new AbortController()
 const answer = await webtools.ai?.complete({ prompt: 'Summarize this text' }, { signal: abortController.signal })
 await webtools.clipboard?.writeText('Copied text')
 ```
 
-The callback subscription can be removed with `unsubscribe()`. Connection readiness rejects outside a compatible runtime. Main validates installation, package identity, grants, Feature eligibility and live generation on every Host call; declarations and SDK possession are not grants. Storage uses the plugin's Main-derived namespace. Context contains the existing text payload or declared readonly file/directory items; its immutable value has a revocable Host-owned lifetime. Super Panel selection uses the same context API and is delivered only to the selected Feature. See the Native Super Panel documentation for acceptedContexts rules. All methods accept an optional `{ signal }` for local cancellation; provider billing cancellation is best effort.
+The callback subscription can be removed with `unsubscribe()`. Connection readiness rejects outside a compatible runtime. Main validates installation, package identity, grants, Feature eligibility and live generation on every Host call; declarations and SDK possession are not grants. Storage uses the plugin's Main-derived namespace. Context contains the existing text payload or declared readonly file/directory items; its immutable value has a revocable Host-owned lifetime. Super Panel selection uses the same context API and is delivered only to the selected Feature. See [Manifest & context guide](docs/author-manifest.md) for `acceptedContexts` and `windowFilter` rules. All methods accept an optional `{ signal }` for local cancellation; provider billing cancellation is best effort.
 
-Shared AI returns text only and never exposes credentials, endpoints, model override or provider metadata. External open, networking, model listing, streaming and tool calling remain unavailable through the Host bridge. There is no public generic request/send/invoke API. Plugin Center and Native Launcher activate installed window/Node command Features through Main's unified Feature activation pipeline. Native searches local validated projection metadata while Electron is absent. Development Features remain in the development panel. The package root and CLI remain Node-based authoring tools, and Host install-time validation is authoritative.
+Shared AI returns text only and never exposes credentials, endpoints, model override or provider metadata. Raw provider networking, model listing, streaming and tool calling remain unavailable through the Shared AI bridge; `external.open` is mediated through its dedicated capability, and there is no public generic request/send/invoke API. Plugin Center and Native Launcher activate installed window/Node command Features through Main's unified Feature activation pipeline. Native searches local validated projection metadata while Electron is absent. Development Features remain in the development panel. The package root and CLI remain Node-based authoring tools, and Host install-time validation is authoritative.
 
 Web Shared AI requires valid provider-reported output token usage to enforce the 1,024-token limit. Missing or malformed usage fails closed; an over-limit output is rejected, never truncated. This requirement does not change existing built-in Translation or other Shared AI callers.
 
 ### Lifecycle notifications (1.10.0)
 
-The browser client adds `lifecycle.ready`, `onInitialize`, `onEnter`, `onShow`, `onHide` and `onClose`. Every subscription returns a local unsubscribe function. Re-entering a retained Feature updates its context before the entry event; hotkey recall only changes visibility. Older plugins receive no unsolicited lifecycle events. See the [lifecycle contract and example](../../../docs/plugin-development.md) for event replay, runtime generation, cleanup and older-host behavior.
+The browser client adds `lifecycle.ready`, `onInitialize`, `onEnter`, `onShow`, `onHide` and `onClose`. Every subscription returns a local unsubscribe function. Re-entering a retained Feature updates its context before the entry event; hotkey recall only changes visibility. Older plugins receive no unsolicited lifecycle events. See [P4 API guide](docs/p4-api-guide.md) and [gesture & permissions matrix](docs/gesture-and-permissions.md) for event replay, runtime generation, cleanup and older-host behavior.
 
-P5 浏览器与媒体工作流接口、场景及资源行为：[使用指南](docs/p5-browser-media.md)。SDK 1.15.0 需要配套新版宿主。
+P5 浏览器与媒体工作流接口、场景及资源行为：[使用指南](docs/p5-browser-media.md)。SDK 1.17.0 新增声明式悬浮窗、常驻剪贴板历史与事件流、活动窗口上下文、原生输入模拟、文件拖出与跨插件导航，需要配套新版宿主，详见 [前台手势与权限矩阵](docs/gesture-and-permissions.md)、[声明式悬浮窗配置指南](docs/declarative-floating-window.md)、[剪贴板事件流与活动窗口上下文指南](docs/clipboard-history-and-active-window.md) 与 [原生输入与跨插件导航安全指南](docs/native-input-and-navigation-safety.md)。
 
-## Toolchain compatibility (SDK 1.16.4)
+## Toolchain compatibility (SDK 1.17.0)
 
-Use the matching `create-webtools-plugin@1.16.4` and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.
+Use the matching `create-webtools-plugin@1.17.0` and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.

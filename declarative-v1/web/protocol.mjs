@@ -116,7 +116,7 @@ export function encodeMessage(message, direction) {
   exact(message, keys)
   if (keys.includes('requestId') && !validRequestId(message.requestId)) invalid()
   if (message.type === 'event') {
-    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'window.message', 'window.closed'].includes(message.event)) invalid()
+    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'window.message', 'window.closed', 'clipboard.changed'].includes(message.event)) invalid()
     const payload = message.payload
     if (message.event === 'tasks.trigger') {
       exact(payload, ['code', 'executionId', 'scheduledAtMs'])
@@ -130,6 +130,20 @@ export function encodeMessage(message, direction) {
         || !Number.isSafeInteger(payload.entryCount) || payload.entryCount < 1) invalid()
     } else if (message.event === 'context.changed') {
       if (payload !== null) invalid()
+    } else if (message.event === 'clipboard.changed') {
+      const descriptors = plain(payload)
+      const allowed = ['seq', 'kind', 'capturedAt', 'sourceApp', 'text', 'paths', 'width', 'height']
+      if (!['seq', 'kind', 'capturedAt'].every(k => Object.hasOwn(descriptors, k))
+        || Object.keys(descriptors).some(k => !allowed.includes(k))) invalid()
+      if (!Number.isSafeInteger(payload.seq) || payload.seq < 1
+        || !['text', 'image', 'files'].includes(payload.kind)
+        || !Number.isSafeInteger(payload.capturedAt) || payload.capturedAt < 0) invalid()
+      if (payload.sourceApp !== undefined && (typeof payload.sourceApp !== 'string' || measureUtf8(payload.sourceApp, 256) > 256)) invalid()
+      if (payload.text !== undefined && (typeof payload.text !== 'string' || measureUtf8(payload.text, 800_000) > 800_000)) invalid()
+      if (payload.paths !== undefined && (!Array.isArray(payload.paths) || payload.paths.length > 256
+        || payload.paths.some(p => typeof p !== 'string' || measureUtf8(p, 32768) > 32768))) invalid()
+      if (payload.width !== undefined && (!Number.isSafeInteger(payload.width) || payload.width < 0 || payload.width > 65536)) invalid()
+      if (payload.height !== undefined && (!Number.isSafeInteger(payload.height) || payload.height < 0 || payload.height > 65536)) invalid()
     } else if (message.event === 'subInput.change') {
       exact(payload, ['value', 'revision'])
       if (typeof payload.value !== 'string' || measureUtf8(payload.value, 1024) > 1024

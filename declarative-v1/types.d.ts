@@ -1,4 +1,7 @@
 /** Public authoring contract for WebTools declarative Manifest v1/API major 1. */
+import type { PluginCapabilityV3 } from './runtime-v3/manifest-v3.mjs'
+export type { PluginCapabilityV3 } from './runtime-v3/manifest-v3.mjs'
+
 export type PluginCapabilityV1 =
   | 'manager.page'
   | 'plugin.config.read'
@@ -76,7 +79,6 @@ export interface PluginManifestV2 {
 }
 
 /** Manifest v3 is the production Web/Node package contract; Host install-time validation remains authoritative. */
-export type PluginCapabilityV3 = Exclude<PluginCapabilityV2, 'network.domains'> | 'manager.page' | 'clipboard.read' | 'clipboard.current.read' | 'plugin.window.manage' | 'system.file.select' | 'system.path.open' | 'system.notification' | 'system.input.paste' | 'system.screen.capture' | 'plugin.tasks'
 export type PluginRuntimeKindV3 = 'web' | 'node'
 export interface PluginRuntimeCompatibilityV3 {
   platforms: Array<'win32' | 'darwin' | 'linux'>
@@ -106,6 +108,8 @@ export interface PluginManifestV3 {
     acceptedContexts?: Array<import('./runtime-v3/manifest-v3.mjs').AcceptedContextV3>
     entry: { kind: 'web-bundle'; document: string } | { kind: 'node-command'; module: string }
     presentation?: import('./runtime-v3/manifest-v3.mjs').FeaturePresentationV3
+    mcpTool?: import('./runtime-v3/manifest-v3.mjs').PluginFeatureV3['mcpTool']
+    windowFilter?: import('./runtime-v3/manifest-v3.mjs').WindowFilterV3
     requiredCapabilities?: PluginCapabilityV3[]
   }>
   runtimeFiles: PluginRuntimeFileV3[]
@@ -152,6 +156,7 @@ export interface PluginPackageSourceOptions {
   readonly host?: { readonly platform?: string; readonly architecture?: string; readonly nodeAbi?: string }
 }
 export declare const MANIFEST_VERSION_V3: 3
+export declare const CAPABILITIES_V3: readonly PluginCapabilityV3[]
 export declare const LIMITS_V3: Readonly<Record<string, number>>
 export declare function parseManifestV3(source: Uint8Array, hostVersion: string, host?: { platform?: string; architecture?: string; nodeAbi?: string }): Readonly<{ manifest: PluginManifestV3 }>
 /** Advisory package preflight. Electron Main remains the final validation and install authority. */
