@@ -23,6 +23,10 @@ export type MouseButton = import('./capability-methods.mjs').MouseButton
 export type CursorPoint = import('./capability-methods.mjs').CursorPoint
 export type PixelColorInfo = import('./capability-methods.mjs').PixelColorInfo
 export type HostInfo = import('./capability-methods.mjs').HostInfo
+export type KnownSystemPathName = import('./capability-methods.mjs').KnownSystemPathName
+export type AIModelInfo = import('./capability-methods.mjs').AIModelInfo
+export type AIStreamChunk = import('./capability-methods.mjs').AIStreamChunk
+export type FileDialogFilter = import('./capability-methods.mjs').FileDialogFilter
 export type RedirectContextInput = import('./capability-methods.mjs').RedirectContextInput
 export type HostRedirectInput = import('./capability-methods.mjs').HostRedirectInput
 export interface WebToolsCallOptions { readonly signal?: AbortSignal }
@@ -58,6 +62,8 @@ export interface WebToolsConnection {
   readonly context: {
     current(options?: WebToolsCallOptions): Promise<InvocationContext | null>
     activeWindow(options?: WebToolsCallOptions): Promise<WindowContextInfo | null>
+    currentFolder(options?: WebToolsCallOptions): Promise<string | null>
+    currentBrowserUrl(options?: WebToolsCallOptions): Promise<string | null>
     onChange(listener: () => void): () => void
   }
   readonly shortcuts: { current(options?: WebToolsCallOptions): Promise<string | null> }
@@ -80,8 +86,18 @@ export interface WebToolsConnection {
       export(options?: WebToolsCallOptions): Promise<PluginStorageBackup>
       import(backup: PluginStorageBackup, options?: WebToolsCallOptions): Promise<void>
     }
+    readonly secrets: {
+      get(key: string, options?: WebToolsCallOptions): Promise<string | null>
+      set(key: string, value: string, options?: WebToolsCallOptions): Promise<void>
+      delete(key: string, options?: WebToolsCallOptions): Promise<void>
+      list(options?: WebToolsCallOptions): Promise<readonly string[]>
+    }
   }
-  readonly ai?: { complete(input: { prompt: string }, options?: WebToolsCallOptions): Promise<{ readonly text: string }> }
+  readonly ai?: {
+    complete(input: { prompt: string }, options?: WebToolsCallOptions): Promise<{ readonly text: string }>
+    stream(params: { prompt: string; model?: string }, onChunk: (chunk: AIStreamChunk) => void, options?: WebToolsCallOptions): Promise<{ readonly text: string }>
+    models(options?: WebToolsCallOptions): Promise<readonly AIModelInfo[]>
+  }
   readonly system?: {
     readonly media: { transcode(input: import('./capability-methods.mjs').MediaTranscode, options?: WebToolsCallOptions): Promise<{ path: string } | null> }
     readonly browser: { open(url: string, options?: WebToolsCallOptions): Promise<{ id: string }>; step(input: import('./capability-methods.mjs').BrowserStep, options?: WebToolsCallOptions): Promise<string | null>; close(id: string, options?: WebToolsCallOptions): Promise<void> }
@@ -98,9 +114,17 @@ export interface WebToolsConnection {
     onChange(listener: (entry: ClipboardHistoryEntry) => void): () => void
   }
   readonly files?: {
-    select(input?: { kind?: 'file' | 'directory'; multiple?: boolean }, options?: WebToolsCallOptions): Promise<string[]>
+    select(input: { mode: 'save'; defaultPath?: string; filters?: readonly FileDialogFilter[]; title?: string }, options?: WebToolsCallOptions): Promise<string | null>
+    select(input?: { mode?: 'open'; kind?: 'file' | 'directory'; multiple?: boolean; filters?: readonly FileDialogFilter[]; title?: string }, options?: WebToolsCallOptions): Promise<string[]>
     openPath(path: string, options?: WebToolsCallOptions): Promise<void>
+    showInFolder(path: string, options?: WebToolsCallOptions): Promise<void>
+    trash(path: string, options?: WebToolsCallOptions): Promise<void>
+    getIcon(path: string, options?: WebToolsCallOptions): Promise<{ readonly dataUrl: string } | null>
+    getKnownPath(name: KnownSystemPathName, options?: WebToolsCallOptions): Promise<string>
     startDrag(input: { files: string[]; icon?: string }, options?: WebToolsCallOptions): Promise<void>
+  }
+  readonly external?: {
+    open(url: string, options?: WebToolsCallOptions): Promise<void>
   }
   readonly host: {
     info(options?: WebToolsCallOptions): Promise<HostInfo>

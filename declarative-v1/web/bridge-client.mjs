@@ -80,6 +80,8 @@ export function createBridgeConnection(facade) {
   let unsubscribe = () => {}
   let unsubscribeHostEvents = () => {}
   let taskEventsAvailable = false
+  let nextStreamId = 0
+  const streamListeners = new Map()
   function dispose() {
     if (closed) return
     closed = true
@@ -121,6 +123,7 @@ export function createBridgeConnection(facade) {
     let removeWindowMessage = () => {}
     let removeWindowClosed = () => {}
     let removeClipboardChanged = () => {}
+    let removeAIStream = () => {}
     if (facade.capabilityNamespaces?.includes('windows')) {
       removeWindowMessage = facade.onEvent('window.message', payload => dispatchEvent('window.message', payload))
       removeWindowClosed = facade.onEvent('window.closed', payload => dispatchEvent('window.closed', payload.id))
@@ -134,7 +137,21 @@ export function createBridgeConnection(facade) {
         })
       } catch { /* Older hosts do not expose clipboard change events. */ }
     }
-    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removeWindowMessage(); removeWindowClosed(); removeClipboardChanged() }
+    if (facade.capabilityNamespaces?.includes('ai')) {
+      try {
+        removeAIStream = facade.onEvent('ai.stream', payload => {
+          if (!payload || typeof payload !== 'object' || typeof payload.streamId !== 'string') return
+          const listener = streamListeners.get(payload.streamId)
+          if (!listener) return
+          const chunk = Object.freeze({
+            ...(typeof payload.delta === 'string' ? { delta: payload.delta } : {}),
+            ...(typeof payload.done === 'boolean' ? { done: payload.done } : {}),
+          })
+          try { listener(chunk) } catch {}
+        })
+      } catch { /* Older hosts do not expose AI stream events. */ }
+    }
+    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removeWindowMessage(); removeWindowClosed(); removeClipboardChanged(); removeAIStream() }
   }
   const ready = Promise.resolve().then(async () => {
     if (!available) throw safeError('NOT_AVAILABLE')
@@ -153,9 +170,9 @@ export function createBridgeConnection(facade) {
       if (result === null) return null
       return Object.freeze({ ...result, ...(result.rect && typeof result.rect === 'object' ? { rect: Object.freeze({ ...result.rect }) } : {}) })
     }
-    if (method === 'context.current' || method === 'system.getCursorPoint' || method === 'system.getPixelColor') return result === null ? null : Object.freeze({ ...result })
+    if (method === 'context.current' || method === 'system.getCursorPoint' || method === 'system.getPixelColor' || method === 'files.getIcon') return result === null ? null : Object.freeze({ ...result })
     if (method === 'host.info') return Object.freeze({ ...result, supportedCapabilities: Object.freeze([...result.supportedCapabilities]) })
-    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.notify', 'clipboard.writeImage', 'clipboard.writeFiles', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.openPath', 'files.startDrag', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'config.set', 'storage.set', 'storage.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
+    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.notify', 'clipboard.writeImage', 'clipboard.writeFiles', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.openPath', 'files.showInFolder', 'files.trash', 'files.startDrag', 'external.open', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'config.set', 'storage.set', 'storage.delete', 'storage.secrets.set', 'storage.secrets.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
   }
   const publicClient = Object.freeze({ ready,
     tasks: Object.freeze({
@@ -186,6 +203,8 @@ export function createBridgeConnection(facade) {
     context: Object.freeze({
       current: options => capability('context.current', null, options),
       activeWindow: options => capability('context.activeWindow', null, options),
+      currentFolder: options => capability('context.currentFolder', null, options),
+      currentBrowserUrl: options => capability('context.currentBrowserUrl', null, options),
       onChange: listener => subscribe('context.changed', listener),
     }),
     shortcuts: Object.freeze({ current: options => capability('shortcuts.current', null, options) }),
@@ -204,8 +223,33 @@ export function createBridgeConnection(facade) {
         export: options => capability('storage.backup.export', null, options),
         import: (value, options) => capability('storage.backup.import', { backup: value }, options),
       }),
+      secrets: Object.freeze({
+        get: (key, options) => capability('storage.secrets.get', { key }, options),
+        set: (key, value, options) => capability('storage.secrets.set', { key, value }, options),
+        delete: (key, options) => capability('storage.secrets.delete', { key }, options),
+        list: options => capability('storage.secrets.list', null, options),
+      }),
     }),
-    ...(namespaces.includes('ai') ? { ai: Object.freeze({ complete: (input, options) => capability('ai.complete', input, options) }) } : {}),
+    ...(namespaces.includes('ai') ? { ai: Object.freeze({
+      complete: (input, options) => capability('ai.complete', input, options),
+      models: async options => Object.freeze((await capability('ai.models', null, options)).map(item => Object.freeze({ ...item }))),
+      async stream(params, onChunk, options) {
+        if (typeof onChunk !== 'function') throw new TypeError('Invalid AI stream listener')
+        const streamId = `s-${++nextStreamId}`
+        streamListeners.set(streamId, onChunk)
+        try {
+          const payload = {
+            prompt: params?.prompt,
+            streamId,
+            ...(params?.model !== undefined ? { model: params.model } : {}),
+          }
+          const result = await capability('ai.stream', payload, options)
+          return Object.freeze({ ...result })
+        } finally {
+          streamListeners.delete(streamId)
+        }
+      },
+    }) } : {}),
     ...(namespaces.includes('clipboard') ? { clipboard: Object.freeze({
       readText: options => capability('clipboard.readText', null, options),
       writeText: (text, options) => capability('clipboard.write', { text }, options),
@@ -230,9 +274,29 @@ export function createBridgeConnection(facade) {
     }) } : {}),
     ...(namespaces.includes('system') ? { system: Object.freeze({ media: Object.freeze({ transcode: (input, options) => capability('system.mediaTranscode', input, options) }), browser: Object.freeze({ open: (url, options) => capability('system.browserOpen', { url }, options), step: (input, options) => capability('system.browserStep', input, options), close: (id, options) => capability('system.browserClose', { id }, options) }), image: Object.freeze({ transform: (input, options) => capability('system.imageTransform', { quality: 85, ...input }, options) }), notify: (title, body = '', options) => capability('system.notify', { title, body }, options), pasteText: (text, options) => capability('system.pasteText', options?.mode === undefined ? { text } : { text, mode: options.mode }, options), pasteImage: (dataUrl, options) => capability('system.pasteImage', options?.mode === undefined ? { dataUrl } : { dataUrl, mode: options.mode }, options), pasteFiles: (paths, options) => capability('system.pasteFiles', options?.mode === undefined ? { paths } : { paths, mode: options.mode }, options), pasteClipboard: options => capability('system.pasteClipboard', options?.mode === undefined ? null : { mode: options.mode }, options), keyboardTap: (key, modifiers, options) => capability('system.keyboardTap', modifiers === undefined ? { key } : { key, modifiers }, options), typeText: (text, options) => capability('system.typeText', { text }, options), mouseMove: (x, y, options) => capability('system.mouseMove', { x, y }, options), mouseClick: (input, options) => capability('system.mouseClick', input === undefined ? null : input, options), getCursorPoint: options => capability('system.getCursorPoint', null, options), getPixelColor: (x, y, options) => capability('system.getPixelColor', { x, y }, options), getDisplays: options => capability('system.getDisplays', null, options), captureScreen: (input = {}, options) => capability('system.captureScreen', input, options) }) } : {}),
     ...(namespaces.includes('files') ? { files: Object.freeze({
-      select: (input = {}, options) => capability('files.select', { kind: input.kind ?? 'file', multiple: input.multiple ?? false }, options),
+      select: (input = {}, options) => {
+        if (input?.mode === 'save') {
+          const payload = { mode: 'save' }
+          if (input.defaultPath !== undefined) payload.defaultPath = input.defaultPath
+          if (input.filters !== undefined) payload.filters = input.filters
+          if (input.title !== undefined) payload.title = input.title
+          return capability('files.select', payload, options)
+        }
+        const payload = { kind: input?.kind ?? 'file', multiple: input?.multiple ?? false }
+        if (input?.mode !== undefined) payload.mode = input.mode
+        if (input?.filters !== undefined) payload.filters = input.filters
+        if (input?.title !== undefined) payload.title = input.title
+        return capability('files.select', payload, options)
+      },
       openPath: (path, options) => capability('files.openPath', { path }, options),
+      showInFolder: (path, options) => capability('files.showInFolder', { path }, options),
+      trash: (path, options) => capability('files.trash', { path }, options),
+      getIcon: (path, options) => capability('files.getIcon', { path }, options),
+      getKnownPath: (name, options) => capability('files.getKnownPath', { name }, options),
       startDrag: (input, options) => capability('files.startDrag', input?.icon === undefined ? { files: input?.files } : { files: input.files, icon: input.icon }, options),
+    }) } : {}),
+    ...(namespaces.includes('external') ? { external: Object.freeze({
+      open: (url, options) => capability('external.open', { url }, options),
     }) } : {}),
     host: Object.freeze({
       info: options => capability('host.info', null, options),

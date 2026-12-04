@@ -232,9 +232,9 @@ test('Manifest v3 accepts Phase 2 single-purpose capabilities: system.input.simu
   assert.deepEqual(manifest.requestedCapabilities, caps)
 })
 
-test('Manifest v3 rejects v1-only manager.page with INVALID_CAPABILITY and exports 23-item CAPABILITIES_V3', async () => {
+test('Manifest v3 rejects v1-only manager.page with INVALID_CAPABILITY and exports 26-item CAPABILITIES_V3', async () => {
   const { CAPABILITIES_V3 } = await import('./manifest-v3.mjs')
-  assert.equal(CAPABILITIES_V3.length, 23)
+  assert.equal(CAPABILITIES_V3.length, 26)
   assert.equal(CAPABILITIES_V3.includes('manager.page'), false)
   assert.throws(
     () => parse(base({ requestedCapabilities: ['manager.page'] })),

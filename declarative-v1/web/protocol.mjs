@@ -116,7 +116,7 @@ export function encodeMessage(message, direction) {
   exact(message, keys)
   if (keys.includes('requestId') && !validRequestId(message.requestId)) invalid()
   if (message.type === 'event') {
-    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'window.message', 'window.closed', 'clipboard.changed'].includes(message.event)) invalid()
+    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'window.message', 'window.closed', 'clipboard.changed', 'ai.stream'].includes(message.event)) invalid()
     const payload = message.payload
     if (message.event === 'tasks.trigger') {
       exact(payload, ['code', 'executionId', 'scheduledAtMs'])
@@ -155,6 +155,14 @@ export function encodeMessage(message, direction) {
     } else if (message.event === 'window.closed') {
       exact(payload, ['id'])
       if (typeof payload.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(payload.id)) invalid()
+    } else if (message.event === 'ai.stream') {
+      const descriptors = plain(payload)
+      const allowed = ['streamId', 'delta', 'done']
+      if (!Object.hasOwn(descriptors, 'streamId') || Object.keys(descriptors).some(k => !allowed.includes(k))) invalid()
+      if (typeof payload.streamId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(payload.streamId)) invalid()
+      if (payload.delta !== undefined && (typeof payload.delta !== 'string' || measureUtf8(payload.delta, 65536) > 65536)) invalid()
+      if (payload.done !== undefined && typeof payload.done !== 'boolean') invalid()
+      if (payload.delta === undefined && payload.done === undefined) invalid()
     } else {
       exact(payload, ['id', 'query', 'revision', 'item'])
       if (typeof payload.id !== 'string' || typeof payload.query !== 'string' || measureUtf8(payload.query, 1024) > 1024

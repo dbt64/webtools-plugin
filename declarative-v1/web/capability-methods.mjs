@@ -2,7 +2,8 @@
 import { BridgeWireError, measureUtf8, validateRequestInput } from './protocol.mjs'
 import { validateInvocationContext } from './invocation-context.mjs'
 import { validPluginId } from '../runtime/manifest-v1.mjs'
-export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.getCursorPoint', 'system.getPixelColor', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'clipboard.history', 'clipboard.readHistoryImage', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.select', 'files.openPath', 'files.startDrag', 'host.info', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'lifecycle.subscribe', 'context.current', 'context.activeWindow', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
+export const CAPABILITY_METHODS = Object.freeze(['system.mediaTranscode', 'system.browserOpen', 'system.browserStep', 'system.browserClose', 'system.imageTransform', 'tasks.request', 'tasks.list', 'tasks.remove', 'tasks.subscribe', 'tasks.complete', 'system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.getCursorPoint', 'system.getPixelColor', 'system.notify', 'system.getDisplays', 'system.captureScreen', 'clipboard.readText', 'clipboard.readImage', 'clipboard.writeImage', 'clipboard.readFiles', 'clipboard.writeFiles', 'clipboard.history', 'clipboard.readHistoryImage', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.select', 'files.openPath', 'files.showInFolder', 'files.trash', 'files.getIcon', 'files.getKnownPath', 'files.startDrag', 'host.info', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'lifecycle.subscribe', 'context.current', 'context.activeWindow', 'context.currentFolder', 'context.currentBrowserUrl', 'shortcuts.current', 'config.get', 'config.set', 'storage.get', 'storage.set', 'storage.delete', 'storage.list', 'storage.secrets.get', 'storage.secrets.set', 'storage.secrets.delete', 'storage.secrets.list', 'storage.files.list', 'storage.files.read', 'storage.files.write', 'storage.files.delete', 'storage.backup.export', 'storage.backup.import', 'ai.complete', 'ai.stream', 'ai.models', 'clipboard.write', 'external.open', 'subInput.show', 'subInput.hide', 'subInput.getText', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear', 'window.create', 'window.show', 'window.hide', 'window.close', 'window.setBounds', 'window.setAlwaysOnTop', 'window.postMessage'])
+const KNOWN_SYSTEM_PATH_NAMES = new Set(['desktop', 'downloads', 'documents', 'pictures', 'music', 'videos', 'temp'])
 const KEYBOARD_MODIFIERS = new Set(['ctrl', 'shift', 'alt', 'meta'])
 const KEYBOARD_SPECIAL_KEYS = new Set(['enter', 'tab', 'escape', 'space', 'backspace', 'delete', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right'])
 function isAllowedTapKey(value) {
@@ -30,6 +31,30 @@ function text(value, bytes) {
 }
 function key(value) {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(value) || ['__proto__', 'prototype', 'constructor'].includes(value)) invalid()
+}
+/** 加密存储键名校验：3–64 字符，仅允许 [a-z0-9._-]，禁止控制字符与原型污染保留字。 */
+function secretKey(value) {
+  if (typeof value !== 'string' || !/^[a-z0-9._-]{3,64}$/.test(value) || ['__proto__', 'prototype', 'constructor'].includes(value)) invalid()
+}
+/** 本地盘符绝对路径安全校验（files.openPath / files.showInFolder / files.startDrag 共用）：拒绝 UNC、设备路径、ADS 与 .. 穿越。 */
+export function validateSafeLocalFilePath(filePath, maxBytes = 4096) {
+  text(filePath, maxBytes)
+  if (!/^[a-z]:[\\/]/iu.test(filePath)
+    || /[\u0000-\u001f\u007f]/u.test(filePath)
+    || filePath.slice(2).includes(':')
+    || filePath.slice(3).split(/[\\/]+/).includes('..')) invalid()
+}
+function validateFileDialogFilters(filters) {
+  if (!Array.isArray(filters) || filters.length > 16) invalid()
+  for (const filter of filters) {
+    exact(filter, ['name', 'extensions'])
+    text(filter.name, 80)
+    if (!filter.name.trim() || /[\u0000-\u001f\u007f]/u.test(filter.name)) invalid()
+    if (!Array.isArray(filter.extensions) || !filter.extensions.length || filter.extensions.length > 16) invalid()
+    for (const ext of filter.extensions) {
+      if (typeof ext !== 'string' || !(ext === '*' || /^[a-z0-9]{1,16}$/iu.test(ext))) invalid()
+    }
+  }
 }
 function jsonValue(value, maxBytes = 524288) {
   if (measureUtf8(JSON.stringify(value), maxBytes) > maxBytes) throw new BridgeWireError('LIMIT_EXCEEDED')
@@ -165,18 +190,55 @@ export function validateCapabilityRequest(method, payload) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(name => name !== 'displayId')) invalid()
     if (Object.hasOwn(payload, 'displayId')) { text(payload.displayId, 128); if (!payload.displayId.trim() || /[\s\u0000-\u001f\u007f]/u.test(payload.displayId)) invalid() }
   }
-  else if (method === 'files.select') { exact(payload, ['kind', 'multiple']); if (!['file', 'directory'].includes(payload.kind) || typeof payload.multiple !== 'boolean') invalid() }
-  else if (method === 'files.openPath') { exact(payload, ['path']); text(payload.path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\|\/)/iu.test(payload.path) || /[\u0000-\u001f]/u.test(payload.path)) invalid() }
+  else if (method === 'files.select') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) invalid()
+    const mode = payload.mode ?? 'open'
+    if (mode !== 'open' && mode !== 'save') invalid()
+    if (mode === 'save') {
+      if (Object.keys(payload).some(name => !['mode', 'defaultPath', 'filters', 'title'].includes(name))) invalid()
+      if (payload.defaultPath !== undefined) {
+        text(payload.defaultPath, 4096)
+        if (!payload.defaultPath.trim()
+          || /[\u0000-\u001f\u007f]/u.test(payload.defaultPath)
+          || payload.defaultPath.split(/[\\/]+/).includes('..')) invalid()
+      }
+      if (payload.title !== undefined) {
+        text(payload.title, 160)
+        if (/[\u0000-\u001f\u007f]/u.test(payload.title)) invalid()
+      }
+      if (payload.filters !== undefined) validateFileDialogFilters(payload.filters)
+    } else {
+      if (Object.keys(payload).some(name => !['mode', 'kind', 'multiple', 'filters', 'title'].includes(name))) invalid()
+      if (!['file', 'directory'].includes(payload.kind) || typeof payload.multiple !== 'boolean') invalid()
+      if (payload.title !== undefined) {
+        text(payload.title, 160)
+        if (/[\u0000-\u001f\u007f]/u.test(payload.title)) invalid()
+      }
+      if (payload.filters !== undefined) validateFileDialogFilters(payload.filters)
+    }
+  }
+  else if (method === 'files.openPath' || method === 'files.showInFolder') {
+    exact(payload, ['path'])
+    validateSafeLocalFilePath(payload.path, 32768)
+  }
+  else if (method === 'files.trash') {
+    exact(payload, ['path'])
+    validateSafeLocalFilePath(payload.path, 4096)
+    // 禁止将整个盘符根目录（如 C:\）移入回收站
+    if (/^[a-z]:[\\/]*$/i.test(payload.path)) invalid()
+  }
+  else if (method === 'files.getIcon') {
+    exact(payload, ['path'])
+    validateSafeLocalFilePath(payload.path, 4096)
+  }
+  else if (method === 'files.getKnownPath') {
+    exact(payload, ['name'])
+    if (typeof payload.name !== 'string' || !KNOWN_SYSTEM_PATH_NAMES.has(payload.name)) invalid()
+  }
   else if (method === 'files.startDrag') {
     exact(payload, ['files', ...(Object.hasOwn(payload ?? {}, 'icon') ? ['icon'] : [])])
     if (!Array.isArray(payload.files) || !payload.files.length || payload.files.length > 64) invalid()
-    for (const path of payload.files) {
-      text(path, 4096)
-      if (!/^[a-z]:[\\/]/iu.test(path)
-        || /[\u0000-\u001f\u007f]/u.test(path)
-        || path.slice(2).includes(':')
-        || path.slice(3).split(/[\\/]+/).includes('..')) invalid()
-    }
+    for (const path of payload.files) validateSafeLocalFilePath(path, 4096)
     if (payload.icon !== undefined) {
       text(payload.icon, 524288)
       const isDataUrl = /^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(payload.icon)
@@ -200,7 +262,7 @@ export function validateCapabilityRequest(method, payload) {
       } else invalid()
     }
   }
-  else if (['clipboard.readText', 'clipboard.readImage', 'clipboard.readFiles', 'clipboard.subscribe', 'clipboard.unsubscribe'].includes(method) || method === 'system.getDisplays' || method === 'system.getCursorPoint' || method === 'host.info' || method === 'host.hideWindow' || method === 'host.returnToLauncher' || method === 'lifecycle.subscribe' || method === 'context.current' || method === 'context.activeWindow' || method === 'shortcuts.current' || method === 'config.get' || ['subInput.hide', 'subInput.getText', 'subInput.focus', 'subInput.releaseFocus'].includes(method)) { if (payload !== null) invalid() }
+  else if (['clipboard.readText', 'clipboard.readImage', 'clipboard.readFiles', 'clipboard.subscribe', 'clipboard.unsubscribe'].includes(method) || method === 'system.getDisplays' || method === 'system.getCursorPoint' || method === 'host.info' || method === 'host.hideWindow' || method === 'host.returnToLauncher' || method === 'lifecycle.subscribe' || method === 'context.current' || method === 'context.activeWindow' || method === 'context.currentFolder' || method === 'context.currentBrowserUrl' || method === 'shortcuts.current' || method === 'config.get' || method === 'ai.models' || ['subInput.hide', 'subInput.getText', 'subInput.focus', 'subInput.releaseFocus'].includes(method)) { if (payload !== null) invalid() }
   else if (method === 'clipboard.history') {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)
       || Object.keys(payload).some(name => !['sinceSeq', 'limit', 'types'].includes(name))) invalid()
@@ -223,6 +285,9 @@ export function validateCapabilityRequest(method, payload) {
   else if (method === 'clipboard.writeFiles') { exact(payload, ['paths']); if (!Array.isArray(payload.paths) || !payload.paths.length || payload.paths.length > 256) invalid(); for (const path of payload.paths) { text(path, 32768); if (!/^(?:[a-z]:[\\/]|\\\\)/iu.test(path) || /[\u0000-\u001f]/u.test(path)) invalid() } }
   else if (method === 'config.set') { exact(payload, ['key', 'value']); key(payload.key); if (!['string', 'boolean', 'number'].includes(typeof payload.value) || typeof payload.value === 'number' && !Number.isFinite(payload.value)) invalid() }
   else if (method === 'storage.list') { exact(payload, ['prefix']); if (typeof payload.prefix !== 'string' || !/^[a-zA-Z0-9_-]{0,64}$/.test(payload.prefix)) invalid() }
+  else if (method === 'storage.secrets.list') { if (payload !== null) invalid() }
+  else if (method === 'storage.secrets.get' || method === 'storage.secrets.delete') { exact(payload, ['key']); secretKey(payload.key) }
+  else if (method === 'storage.secrets.set') { exact(payload, ['key', 'value']); secretKey(payload.key); text(payload.value, 4096) }
   else if (method === 'storage.files.list') { exact(payload, ['prefix']); relativePath(payload.prefix, true, true) }
   else if (method === 'storage.files.read' || method === 'storage.files.delete') { exact(payload, ['path']); relativePath(payload.path) }
   else if (method === 'storage.files.write') { exact(payload, ['path', 'data']); relativePath(payload.path); base64(payload.data) }
@@ -238,6 +303,14 @@ export function validateCapabilityRequest(method, payload) {
     try { url = new URL(payload.url) } catch { invalid() }
     if (!url.hostname || url.username || url.password) invalid()
   } else if (method === 'ai.complete') { exact(payload, ['prompt']); text(payload.prompt, 32768); if (!payload.prompt.trim()) invalid() }
+  else if (method === 'ai.stream') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) invalid()
+    const keys = Object.keys(payload)
+    if (!Object.hasOwn(payload, 'prompt') || !Object.hasOwn(payload, 'streamId') || keys.some(k => !['prompt', 'streamId', 'model'].includes(k))) invalid()
+    text(payload.prompt, 32768); if (!payload.prompt.trim()) invalid()
+    if (typeof payload.streamId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(payload.streamId)) invalid()
+    if (payload.model !== undefined) { text(payload.model, 120); if (!payload.model.trim()) invalid() }
+  }
   else if (method === 'subInput.show') { exact(payload, ['placeholder']); text(payload.placeholder, 160) }
   else if (method === 'subInput.setText') { exact(payload, ['text']); text(payload.text, 1024) }
   else if (method === 'search.results.update') {
@@ -327,9 +400,10 @@ export function validateCapabilityResult(method, result) {
       || result.x < -32768 || result.x > 32768 || result.y < -32768 || result.y > 32768) invalid()
   }
   else if (method === 'host.info') {
-    exact(result, ['appName', 'appVersion', 'protocolMajor', 'platform', 'arch', 'supportedCapabilities'])
+    exact(result, ['appName', 'appVersion', 'protocolMajor', 'platform', 'arch', 'supportedCapabilities', 'isDarkColors'])
     text(result.appName, 128); text(result.appVersion, 64); text(result.platform, 32); text(result.arch, 32)
     if (!Number.isSafeInteger(result.protocolMajor) || result.protocolMajor < 1) invalid()
+    if (typeof result.isDarkColors !== 'boolean') invalid()
     if (!Array.isArray(result.supportedCapabilities) || result.supportedCapabilities.length > 64) invalid()
     for (const cap of result.supportedCapabilities) text(cap, 64)
   }
@@ -365,7 +439,29 @@ export function validateCapabilityResult(method, result) {
       if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(result)) invalid()
     }
   }
-  else if (method === 'files.select') { if (!Array.isArray(result)) invalid(); for (const path of result) text(path, 32768) }
+  else if (method === 'files.select') {
+    if (result === null) return
+    if (typeof result === 'string') { text(result, 32768); return }
+    if (!Array.isArray(result)) invalid()
+    for (const path of result) text(path, 32768)
+  }
+  else if (method === 'files.getIcon') {
+    if (result !== null) {
+      exact(result, ['dataUrl'])
+      text(result.dataUrl, 65536)
+      if (!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/iu.test(result.dataUrl)) invalid()
+    }
+  }
+  else if (method === 'files.getKnownPath') {
+    text(result, 32768)
+    if (!result.trim()) invalid()
+  }
+  else if (method === 'context.currentFolder' || method === 'context.currentBrowserUrl') {
+    if (result !== null) {
+      text(result, 2048)
+      if (!result.trim()) invalid()
+    }
+  }
   else if (method === 'context.current') {
     validateInvocationContext(result)
   } else if (method === 'context.activeWindow') {
@@ -384,11 +480,22 @@ export function validateCapabilityResult(method, result) {
     for (const [name, value] of Object.entries(result)) { key(name); if (!['string', 'boolean', 'number'].includes(typeof value)) invalid() }
     jsonValue(result)
   } else if (method === 'ai.complete') { exact(result, ['text']); text(result.text, 32768) }
+  else if (method === 'ai.stream') { exact(result, ['text']); text(result.text, 65536) }
+  else if (method === 'ai.models') {
+    if (!Array.isArray(result) || result.length > 32) invalid()
+    for (const item of result) {
+      exact(item, ['id', 'providerId', 'providerName', 'configured'])
+      text(item.id, 120); text(item.providerId, 64); text(item.providerName, 128)
+      if (typeof item.configured !== 'boolean') invalid()
+    }
+  }
   else if (method === 'subInput.getText') text(result, 1024)
   else if (method.startsWith('subInput.') || method.startsWith('search.') || method.startsWith('window.') && method !== 'window.create') { if (result !== null) invalid() }
   else if (method === 'window.create') { exact(result, ['id']); key(result.id) }
   else if (method === 'storage.get') jsonValue(result)
   else if (method === 'storage.list') { if (!Array.isArray(result) || result.some(item => { try { key(item); return false } catch { return true } })) invalid() }
+  else if (method === 'storage.secrets.get') { if (result !== null) text(result, 4096) }
+  else if (method === 'storage.secrets.list') { if (!Array.isArray(result) || result.some(item => { try { secretKey(item); return false } catch { return true } })) invalid() }
   else if (method === 'storage.files.list') {
     if (!Array.isArray(result) || result.length > 256) invalid()
     const seen = new Set()

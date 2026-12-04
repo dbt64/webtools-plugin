@@ -17,11 +17,21 @@ const unsubscribe: () => void = connection.onClose(() => {})
 void ready; void unsubscribe
 void connection.context.current()
 const activeWindowPromise: Promise<WindowContextInfo | null> = connection.context.activeWindow()
-void activeWindowPromise
+const currentFolderPromise: Promise<string | null> = connection.context.currentFolder()
+const currentBrowserUrlPromise: Promise<string | null> = connection.context.currentBrowserUrl()
+void [activeWindowPromise, currentFolderPromise, currentBrowserUrlPromise]
 void connection.storage.get('key')
 void connection.storage.set('key', { value: true })
 void connection.storage.delete('key')
+const secretGet: Promise<string | null> = connection.storage.secrets.get('api.token')
+const secretSet: Promise<void> = connection.storage.secrets.set('api.token', 'secret')
+const secretDelete: Promise<void> = connection.storage.secrets.delete('api.token')
+const secretList: Promise<readonly string[]> = connection.storage.secrets.list()
+void [secretGet, secretSet, secretDelete, secretList]
 void connection.ai?.complete({ prompt: 'hello' }, { signal: new AbortController().signal })
+const aiModelsPromise = connection.ai?.models()
+const aiStreamPromise = connection.ai?.stream({ prompt: 'hello' }, chunk => { void chunk.delta; void chunk.done })
+void [aiModelsPromise, aiStreamPromise]
 void connection.clipboard?.writeText('hello')
 const historyPromise: Promise<ClipboardHistoryPage> | undefined = connection.clipboard?.history({ sinceSeq: 0, limit: 20, types: ['text', 'image', 'files'] })
 const historyImgPromise: Promise<string | null> | undefined = connection.clipboard?.readHistoryImage(1, { thumbnail: true })
@@ -42,15 +52,22 @@ const cursorPromise: Promise<CursorPoint> | undefined = connection.system?.getCu
 const pixelPromise: Promise<PixelColorInfo> | undefined = connection.system?.getPixelColor(10, 20)
 void [cursorPromise, pixelPromise]
 void connection.files?.startDrag({ files: ['C:\\demo.txt'] })
+const openDialogPaths: Promise<string[]> | undefined = connection.files?.select({ mode: 'open', kind: 'file', multiple: true, filters: [{ name: 'Text', extensions: ['txt'] }], title: 'Open' })
+const saveDialogPath: Promise<string | null> | undefined = connection.files?.select({ mode: 'save', defaultPath: 'export.json', filters: [{ name: 'JSON', extensions: ['json'] }], title: 'Save' })
+const revealPromise: Promise<void> | undefined = connection.files?.showInFolder('C:\\demo.txt')
+const trashPromise: Promise<void> | undefined = connection.files?.trash('C:\\demo.txt')
+const iconPromise: Promise<{ readonly dataUrl: string } | null> | undefined = connection.files?.getIcon('C:\\demo.txt')
+const knownPathPromise: Promise<string> | undefined = connection.files?.getKnownPath('downloads')
+const externalOpenPromise: Promise<void> | undefined = connection.external?.open('https://example.org')
+void [openDialogPaths, saveDialogPath, revealPromise, trashPromise, iconPromise, knownPathPromise, externalOpenPromise]
 const hostInfoPromise: Promise<HostInfo> = connection.host.info()
-void hostInfoPromise
+const isDarkColorsCheck: Promise<boolean> = hostInfoPromise.then(i => i.isDarkColors)
+void isDarkColorsCheck
 void connection.host.hideWindow()
 void connection.host.returnToLauncher()
 void connection.host.redirect({ pluginId: 'dev.example.demo', featureId: 'main' })
 // @ts-expect-error Provider selection is not Plugin authority.
 connection.ai?.complete({ prompt: 'hello', providerId: 'forged' })
-// @ts-expect-error External open lives on Node command / dedicated capability surface, not raw connection.external.
-connection.external.open('https://example.org')
 function readError(error: WebToolsError): false { return error.retryable }
 void readError
 // @ts-expect-error Generic method-string requests are not part of the supported API.

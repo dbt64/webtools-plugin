@@ -264,7 +264,7 @@ test('Phase 2 native input simulation, pixel color, file drag, and host control 
         : method === 'system.getPixelColor'
           ? { hex: '#1A2B3C', r: 26, g: 43, b: 60, x: 320, y: 240 }
           : method === 'host.info'
-            ? { appName: 'WebTools', appVersion: '0.1.0', protocolMajor: 1, platform: 'win32', arch: 'x64', supportedCapabilities: ['system.input.simulate', 'system.file.drag', 'plugin.navigation'] }
+            ? { appName: 'WebTools', appVersion: '0.1.0', protocolMajor: 1, platform: 'win32', arch: 'x64', supportedCapabilities: ['system.input.simulate', 'system.file.drag', 'plugin.navigation'], isDarkColors: true }
             : null
       return { response: Promise.resolve({ ok: true, result }), cancel: () => {} }
     },
@@ -289,6 +289,7 @@ test('Phase 2 native input simulation, pixel color, file drag, and host control 
   await api.files.startDrag({ files: ['D:\\demo.png'], icon: 'DATA:image/png;base64,AAAA' })
   const info = await api.host.info()
   assert.equal(info.appName, 'WebTools')
+  assert.equal(info.isDarkColors, true)
   assert.equal(Object.isFrozen(info.supportedCapabilities), true)
   await api.host.hideWindow()
   await api.host.returnToLauncher()
@@ -326,4 +327,213 @@ test('Phase 2 native input simulation, pixel color, file drag, and host control 
   }
   assert.equal(calls.length, callsBeforeBad)
   client.dispose()
+})
+
+test('external.open namespace validates http/https only and rejects javascript/file protocols (#1)', async () => {
+  const calls = []
+  const facade = {
+    capabilityNamespaces: ['external'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  try {
+    await api.ready
+    assert.equal(await api.external.open('https://example.com'), undefined)
+    assert.deepEqual(calls, [{ method: 'external.open', payload: { url: 'https://example.com' } }])
+
+    const beforeBad = calls.length
+    for (const badUrl of [
+      'javascript:alert(1)',
+      'file:///C:/Windows/win.ini',
+      'data:text/html,<h1>hi</h1>',
+      'https://user:pass@example.com',
+    ]) {
+      await assert.rejects(() => api.external.open(badUrl), error => error.code === 'INVALID_REQUEST')
+    }
+    assert.equal(calls.length, beforeBad)
+  } finally {
+    client.dispose()
+  }
+})
+
+test('files.select supports open/save modes and files.showInFolder shares safe local path validation (#2, #3a)', async () => {
+  const calls = []
+  let nextSelectResult = ['D:\\picked.txt']
+  const facade = {
+    capabilityNamespaces: ['files'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      if (method === 'files.select') {
+        return { response: Promise.resolve({ ok: true, result: nextSelectResult }), cancel() {} }
+      }
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  try {
+    await api.ready
+    assert.deepEqual(
+      await api.files.select({ mode: 'open', kind: 'file', multiple: true, title: 'Select', filters: [{ name: 'Text', extensions: ['txt'] }] }),
+      ['D:\\picked.txt'],
+    )
+    nextSelectResult = 'D:\\saved.json'
+    assert.equal(
+      await api.files.select({ mode: 'save', defaultPath: 'output.json', title: 'Save JSON', filters: [{ name: 'JSON', extensions: ['json'] }] }),
+      'D:\\saved.json',
+    )
+    nextSelectResult = null
+    assert.equal(await api.files.select({ mode: 'save' }), null)
+
+    assert.equal(await api.files.showInFolder('D:\\demo\\item.txt'), undefined)
+
+    const beforeBad = calls.length
+    for (const badCall of [
+      () => api.files.select({ mode: 'invalid' }),
+      () => api.files.select({ mode: 'save', defaultPath: '..\\escape.txt' }),
+      () => api.files.select({ mode: 'save', filters: [{ name: 'Bad', extensions: ['../exe'] }] }),
+      () => api.files.showInFolder('\\\\server\\share\\a.txt'),
+      () => api.files.showInFolder('C:\\a.txt:ads'),
+      () => api.files.showInFolder('C:\\dir\\..\\secret.txt'),
+      () => api.files.openPath('\\\\server\\share\\a.txt'),
+    ]) {
+      await assert.rejects(badCall, error => error.code === 'INVALID_REQUEST')
+    }
+    assert.equal(calls.length, beforeBad)
+  } finally {
+    client.dispose()
+  }
+})
+
+test('files.trash, files.getIcon, and storage.secrets validate payloads and results (#3b, #4, #5)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const { CAPABILITIES_V3 } = await import('../runtime-v3/manifest-v3.mjs')
+  const schemaV3 = JSON.parse(await readFile(new URL('../manifest.schema.v3.json', import.meta.url), 'utf8'))
+  assert.equal(CAPABILITIES_V3.length, 26)
+  assert.deepEqual([...CAPABILITIES_V3].sort(), [...schemaV3.$defs.capability.enum].sort())
+
+  const calls = []
+  let nextIcon = { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==' }
+  const secrets = new Map()
+  const facade = {
+    capabilityNamespaces: ['files'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      if (method === 'files.getIcon') return { response: Promise.resolve({ ok: true, result: nextIcon }), cancel() {} }
+      if (method === 'storage.secrets.set') { secrets.set(payload.key, payload.value); return { response: Promise.resolve({ ok: true, result: null }), cancel() {} } }
+      if (method === 'storage.secrets.get') return { response: Promise.resolve({ ok: true, result: secrets.get(payload.key) ?? null }), cancel() {} }
+      if (method === 'storage.secrets.delete') { secrets.delete(payload.key); return { response: Promise.resolve({ ok: true, result: null }), cancel() {} } }
+      if (method === 'storage.secrets.list') return { response: Promise.resolve({ ok: true, result: [...secrets.keys()].sort() }), cancel() {} }
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  try {
+    await api.ready
+    assert.equal(await api.files.trash('D:\\demo\\old.txt'), undefined)
+    const icon = await api.files.getIcon('D:\\demo\\app.exe')
+    assert.equal(icon?.dataUrl, nextIcon.dataUrl)
+    assert.equal(Object.isFrozen(icon), true)
+    nextIcon = null
+    assert.equal(await api.files.getIcon('D:\\demo\\missing.exe'), null)
+
+    await api.storage.secrets.set('api.token_1-a', 'secret-value')
+    assert.equal(await api.storage.secrets.get('api.token_1-a'), 'secret-value')
+    assert.deepEqual(await api.storage.secrets.list(), ['api.token_1-a'])
+    await api.storage.secrets.delete('api.token_1-a')
+    assert.equal(await api.storage.secrets.get('api.token_1-a'), null)
+
+    const beforeBad = calls.length
+    for (const badCall of [
+      () => api.files.trash('C:\\'),
+      () => api.files.trash('\\\\server\\share\\a.txt'),
+      () => api.files.trash('C:\\a.txt:ads'),
+      () => api.files.trash('C:\\dir\\..\\secret.txt'),
+      () => api.files.getIcon('\\\\server\\share\\a.exe'),
+      () => api.storage.secrets.set('ab', 'too-short-key'),
+      () => api.storage.secrets.set('UPPER_KEY', 'uppercase-not-allowed'),
+      () => api.storage.secrets.set('bad\nkey', 'control-char'),
+      () => api.storage.secrets.set('__proto__', 'forbidden'),
+      () => api.storage.secrets.set('valid.key', 12345),
+    ]) {
+      await assert.rejects(badCall, error => error.code === 'INVALID_REQUEST')
+    }
+    await assert.rejects(() => api.storage.secrets.set('valid.key', 'a'.repeat(4097)), error => error.code === 'LIMIT_EXCEEDED')
+    assert.equal(calls.length, beforeBad)
+  } finally {
+    client.dispose()
+  }
+})
+
+test('host.info.isDarkColors, files.getKnownPath, ai.stream/models, and context folder/url validate payloads and events (#6, #7, #8)', async () => {
+  const calls = []
+  const events = new Map()
+  const facade = {
+    capabilityNamespaces: ['ai', 'files'],
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: (event, listener) => { events.set(event, listener); return () => events.delete(event) },
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      if (method === 'files.getKnownPath') {
+        return { response: Promise.resolve({ ok: true, result: `C:\\Users\\demo\\${payload.name}` }), cancel() {} }
+      }
+      if (method === 'ai.models') {
+        return { response: Promise.resolve({ ok: true, result: [{ id: 'gpt-4o-mini', providerId: 'openai', providerName: 'OpenAI', configured: true }] }), cancel() {} }
+      }
+      if (method === 'ai.stream') {
+        const send = events.get('ai.stream')
+        queueMicrotask(() => {
+          send?.({ streamId: payload.streamId, delta: 'Hello ' })
+          send?.({ streamId: payload.streamId, delta: 'world' })
+          send?.({ streamId: payload.streamId, done: true })
+        })
+        return { response: Promise.resolve({ ok: true, result: { text: 'Hello world' } }), cancel() {} }
+      }
+      if (method === 'context.currentFolder') return { response: Promise.resolve({ ok: true, result: 'D:\\Projects\\WebTools' }), cancel() {} }
+      if (method === 'context.currentBrowserUrl') return { response: Promise.resolve({ ok: true, result: 'https://example.com/docs' }), cancel() {} }
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const client = createBridgeConnection(facade)
+  const api = client.publicClient
+  try {
+    await api.ready
+    for (const name of ['desktop', 'downloads', 'documents', 'pictures', 'music', 'videos', 'temp']) {
+      assert.equal(await api.files.getKnownPath(name), `C:\\Users\\demo\\${name}`)
+    }
+    const models = await api.ai.models()
+    assert.equal(models[0].id, 'gpt-4o-mini')
+    const chunks = []
+    const res = await api.ai.stream({ prompt: 'hi' }, chunk => chunks.push(chunk))
+    assert.equal(res.text, 'Hello world')
+    assert.deepEqual(chunks, [{ delta: 'Hello ' }, { delta: 'world' }, { done: true }])
+    assert.equal(await api.context.currentFolder(), 'D:\\Projects\\WebTools')
+    assert.equal(await api.context.currentBrowserUrl(), 'https://example.com/docs')
+
+    const beforeBad = calls.length
+    for (const badCall of [
+      () => api.files.getKnownPath('userData'),
+      () => api.files.getKnownPath('appData'),
+      () => api.files.getKnownPath('exe'),
+      () => api.files.getKnownPath('home'),
+      () => api.ai.stream({ prompt: '' }, () => {}),
+    ]) {
+      await assert.rejects(badCall, error => error.code === 'INVALID_REQUEST')
+    }
+    assert.equal(calls.length, beforeBad)
+  } finally {
+    client.dispose()
+  }
 })

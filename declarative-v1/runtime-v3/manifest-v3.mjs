@@ -20,7 +20,7 @@ export const LIMITS_V3 = Object.freeze({
 
 export const CAPABILITIES_V3 = Object.freeze([
   'plugin.config.read', 'plugin.config.write', 'plugin.storage.read',
-  'plugin.storage.write', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'plugin.navigation', 'clipboard.current.read', 'clipboard.history.read', 'system.file.select', 'system.file.drag', 'system.path.open', 'system.notification', 'system.input.paste', 'system.input.simulate', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
+  'plugin.storage.write', 'plugin.storage.secrets', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'plugin.navigation', 'clipboard.current.read', 'clipboard.history.read', 'system.file.select', 'system.file.drag', 'system.path.open', 'system.file.trash', 'system.file.icon', 'system.notification', 'system.input.paste', 'system.input.simulate', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
 ])
 const ROLES = new Set(['web', 'node-preload', 'node-command', 'dependency', 'native-addon', 'helper', 'library', 'resource'])
 const MEDIA = new Set([

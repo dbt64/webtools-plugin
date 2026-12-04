@@ -53,11 +53,27 @@ export type HostInfo = Readonly<{
   platform: string
   arch: string
   supportedCapabilities: readonly string[]
+  isDarkColors: boolean
+}>
+export type KnownSystemPathName = 'desktop' | 'downloads' | 'documents' | 'pictures' | 'music' | 'videos' | 'temp'
+export type AIModelInfo = Readonly<{
+  id: string
+  providerId: string
+  providerName: string
+  configured: boolean
+}>
+export type AIStreamChunk = Readonly<{
+  delta?: string
+  done?: boolean
 }>
 export type RedirectContextInput =
   | { type: 'text'; text: string }
   | { type: 'files'; paths: string[] }
   | { type: 'directories'; paths: string[] }
+export type FileDialogFilter = { name: string; extensions: readonly string[] }
+export type FilesSelectPayload =
+  | { mode?: 'open'; kind: 'file' | 'directory'; multiple: boolean; filters?: readonly FileDialogFilter[]; title?: string }
+  | { mode: 'save'; defaultPath?: string; filters?: readonly FileDialogFilter[]; title?: string }
 export type HostRedirectInput = {
   pluginId: string
   featureId: string
@@ -89,19 +105,24 @@ export type CapabilityRequest =
   | { method: 'host.info' | 'host.hideWindow' | 'host.returnToLauncher'; payload: null }
   | { method: 'host.redirect'; payload: HostRedirectInput }
   | { method: 'lifecycle.subscribe'; payload: null }
-  | { method: 'context.current' | 'context.activeWindow'; payload: null }
+  | { method: 'context.current' | 'context.activeWindow' | 'context.currentFolder' | 'context.currentBrowserUrl'; payload: null }
   | { method: 'shortcuts.current'; payload: null }
   | { method: 'config.get'; payload: null }
   | { method: 'config.set'; payload: { key: string; value: string | boolean | number } }
   | { method: 'storage.get' | 'storage.delete'; payload: { key: string } }
   | { method: 'storage.list'; payload: { prefix: string } }
   | { method: 'storage.set'; payload: { key: string; value: JsonValue } }
+  | { method: 'storage.secrets.get' | 'storage.secrets.delete'; payload: { key: string } }
+  | { method: 'storage.secrets.set'; payload: { key: string; value: string } }
+  | { method: 'storage.secrets.list'; payload: null }
   | { method: 'storage.files.list'; payload: { prefix: string } }
   | { method: 'storage.files.read' | 'storage.files.delete'; payload: { path: string } }
   | { method: 'storage.files.write'; payload: { path: string; data: string } }
   | { method: 'storage.backup.export'; payload: null }
   | { method: 'storage.backup.import'; payload: { backup: JsonValue } }
   | { method: 'ai.complete'; payload: { prompt: string } }
+  | { method: 'ai.stream'; payload: { prompt: string; streamId: string; model?: string } }
+  | { method: 'ai.models'; payload: null }
   | { method: 'clipboard.write'; payload: { text: string } }
   | { method: 'clipboard.readText'; payload: null }
   | { method: 'clipboard.readImage' | 'clipboard.readFiles' | 'clipboard.subscribe' | 'clipboard.unsubscribe'; payload: null }
@@ -109,8 +130,12 @@ export type CapabilityRequest =
   | { method: 'clipboard.writeFiles'; payload: { paths: string[] } }
   | { method: 'clipboard.history'; payload: ClipboardHistoryQuery }
   | { method: 'clipboard.readHistoryImage'; payload: { seq: number; thumbnail?: boolean } }
-  | { method: 'files.select'; payload: { kind: 'file' | 'directory'; multiple: boolean } }
+  | { method: 'files.select'; payload: FilesSelectPayload }
   | { method: 'files.openPath'; payload: { path: string } }
+  | { method: 'files.showInFolder'; payload: { path: string } }
+  | { method: 'files.trash'; payload: { path: string } }
+  | { method: 'files.getIcon'; payload: { path: string } }
+  | { method: 'files.getKnownPath'; payload: { name: KnownSystemPathName } }
   | { method: 'files.startDrag'; payload: { files: string[]; icon?: string } }
   | { method: 'external.open'; payload: { url: string } }
   | { method: 'subInput.show'; payload: { placeholder: string } }
