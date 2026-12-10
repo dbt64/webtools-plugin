@@ -38,6 +38,8 @@ export function createBridgeConnection(facade) {
   const pending = new Set()
   const lifecycleState = new Map()
   let lifecycleSubscription
+  let prepareShowSubscription
+  let prepareShowEventsAvailable = false
   // 剪贴板订阅三端不变量（SDK 侧）：
   // I1. 只要本客户端存在监听者且同步成功，clipboardSubscribed === true 与宿主订阅态一致；
   // I2. 监听者清空后必须向宿主退订并置 clipboardSubscribed = false；
@@ -75,6 +77,11 @@ export function createBridgeConnection(facade) {
     lifecycleSubscription ??= capability('lifecycle.subscribe', null).then(() => undefined)
     lifecycleSubscription.catch(() => {})
     return lifecycleSubscription
+  }
+  function enablePrepareShow() {
+    if (!prepareShowEventsAvailable || closed) return
+    prepareShowSubscription ??= capability('lifecycle.prepareSubscribe', null).then(() => undefined)
+    prepareShowSubscription.catch(() => { prepareShowSubscription = undefined })
   }
   let closed = false
   let unsubscribe = () => {}
@@ -120,6 +127,24 @@ export function createBridgeConnection(facade) {
       lifecycleState.set(event.phase === 'enter' ? 'enter' : 'visibility', event)
       dispatchEvent(`lifecycle.${event.phase}`, event)
     }) } catch { /* Older hosts have no lifecycle event stream. */ }
+    let removePrepareShow = () => {}
+    try {
+      removePrepareShow = facade.onEvent('lifecycle.prepareShow', payload => {
+        if (!payload || typeof payload !== 'object' || typeof payload.prepareId !== 'string' || !payload.prepareId) return
+        const event = Object.freeze({
+          featureId: payload.featureId,
+          generation: payload.generation,
+          entryCount: payload.entryCount,
+        })
+        const currentListeners = [...(eventListeners.get('lifecycle.prepareShow') ?? [])]
+        Promise.allSettled(currentListeners.map(listener => Promise.resolve().then(() => listener(event))))
+          .finally(() => {
+            if (closed) return
+            capability('lifecycle.prepareComplete', { prepareId: payload.prepareId }).catch(() => {})
+          })
+      })
+      prepareShowEventsAvailable = true
+    } catch { /* Older hosts/preloads do not expose lifecycle.prepareShow. */ }
     let removeWindowMessage = () => {}
     let removeWindowClosed = () => {}
     let removeClipboardChanged = () => {}
@@ -151,7 +176,7 @@ export function createBridgeConnection(facade) {
         })
       } catch { /* Older hosts do not expose AI stream events. */ }
     }
-    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removeWindowMessage(); removeWindowClosed(); removeClipboardChanged(); removeAIStream() }
+    unsubscribeHostEvents = () => { removeTasks(); removeInput(); removeSelection(); removeContext(); removeLifecycle(); removePrepareShow(); removeWindowMessage(); removeWindowClosed(); removeClipboardChanged(); removeAIStream() }
   }
   const ready = Promise.resolve().then(async () => {
     if (!available) throw safeError('NOT_AVAILABLE')
@@ -196,6 +221,19 @@ export function createBridgeConnection(facade) {
         return () => { active = false }
       },
       onEnter: listener => subscribeLifecycle('enter', listener),
+      onPrepareShow(listener) {
+        if (typeof listener !== 'function') throw new TypeError('Invalid lifecycle listener')
+        if (closed) return () => {}
+        const subscriptions = eventListeners.get('lifecycle.prepareShow') ?? new Set()
+        if (subscriptions.size >= 4) throw safeError('LIMIT_EXCEEDED')
+        subscriptions.add(listener)
+        eventListeners.set('lifecycle.prepareShow', subscriptions)
+        enablePrepareShow()
+        return () => {
+          subscriptions.delete(listener)
+          if (!subscriptions.size) eventListeners.delete('lifecycle.prepareShow')
+        }
+      },
       onShow: listener => subscribeLifecycle('show', listener),
       onHide: listener => subscribeLifecycle('hide', listener),
       onClose: listener => publicClient.onClose(listener),

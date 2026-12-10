@@ -6,6 +6,7 @@ import {
   type HostInfo,
   type PasteCallMode,
   type PixelColorInfo,
+  type PluginPrepareShowEvent,
   type WebToolsConnection,
   type WebToolsError,
   type WindowContextInfo,
@@ -14,7 +15,10 @@ import {
 const connection: WebToolsConnection = connectWebTools()
 const ready: Promise<void> = connection.ready
 const unsubscribe: () => void = connection.onClose(() => {})
-void ready; void unsubscribe
+const offPrepareShow: () => void = connection.lifecycle.onPrepareShow(async (event: PluginPrepareShowEvent) => {
+  void event.featureId; void event.generation; void event.entryCount
+})
+void ready; void unsubscribe; void offPrepareShow
 void connection.context.current()
 const activeWindowPromise: Promise<WindowContextInfo | null> = connection.context.activeWindow()
 const currentFolderPromise: Promise<string | null> = connection.context.currentFolder()

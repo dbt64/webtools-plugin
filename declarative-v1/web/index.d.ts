@@ -35,6 +35,7 @@ export interface PluginSearchResult { readonly id: string; readonly title: strin
 export interface PluginSearchSelection { readonly id: string; readonly query: string; readonly revision: number; readonly item: Required<PluginSearchResult> }
 export interface ScreenDisplayInfo { readonly id: string; readonly label: string; readonly bounds: Readonly<{ x: number; y: number; width: number; height: number }>; readonly workArea: Readonly<{ x: number; y: number; width: number; height: number }>; readonly scaleFactor: number; readonly rotation: 0 | 90 | 180 | 270; readonly primary: boolean }
 export type PluginLifecycleEvent = Readonly<import('./protocol.mjs').PluginLifecycleEvent>
+export type PluginPrepareShowEvent = Readonly<Omit<PluginLifecycleEvent, 'phase'>>
 export type TaskSchedule = import('./capability-methods.mjs').TaskSchedule
 export type TaskRequest = import('./capability-methods.mjs').TaskRequest
 export type TaskTrigger = Readonly<import('./protocol.mjs').ScheduledTrigger>
@@ -54,6 +55,7 @@ export interface WebToolsConnection {
     readonly ready: Promise<void>
     onInitialize(listener: () => void): () => void
     onEnter(listener: (event: PluginLifecycleEvent) => void): () => void
+    onPrepareShow(listener: (event: PluginPrepareShowEvent) => void | Promise<void>): () => void
     onShow(listener: (event: PluginLifecycleEvent) => void): () => void
     onHide(listener: (event: PluginLifecycleEvent) => void): () => void
     onClose(listener: () => void): () => void

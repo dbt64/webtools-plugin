@@ -29,6 +29,27 @@ test('context change notification survives the host wire format', () => {
   assert.deepEqual(protocol.parseMessage(protocol.encodeMessage(message, 'host'), 'host'), message)
 })
 
+test('lifecycle.prepareShow event survives the host wire format and rejects invalid payloads', () => {
+  const valid = {
+    type: 'event',
+    protocolMajor: 1,
+    event: 'lifecycle.prepareShow',
+    payload: { prepareId: 'prep-1', featureId: 'clipboard', generation: 2, entryCount: 3 },
+  }
+  assert.deepEqual(protocol.parseMessage(protocol.encodeMessage(valid, 'host'), 'host'), valid)
+  for (const badPayload of [
+    { prepareId: '', featureId: 'clipboard', generation: 1, entryCount: 1 },
+    { prepareId: 'p', featureId: 'clipboard', generation: 0, entryCount: 1 },
+    { prepareId: 'p', featureId: 'clipboard', generation: 1, entryCount: 0 },
+    { prepareId: 'p', featureId: 'clipboard', generation: 1, entryCount: 1, extra: true },
+  ]) {
+    assert.throws(
+      () => protocol.encodeMessage({ type: 'event', protocolMajor: 1, event: 'lifecycle.prepareShow', payload: badPayload }, 'host'),
+      error => error.code === 'INVALID_REQUEST',
+    )
+  }
+})
+
 test('Bridge wire rejects noncanonical, malformed and non-JSON values without invoking accessors', () => {
   assert.ok(protocol)
   for (const raw of ['{"type":"cancel","protocolMajor":1,"requestId":"1","extra":true}',

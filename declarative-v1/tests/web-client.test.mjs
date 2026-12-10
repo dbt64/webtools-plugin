@@ -209,3 +209,82 @@ test('clipboard.onChange rolls back on subscribe failure and retries cleanly on 
     dispose()
   }
 })
+
+test('lifecycle.onPrepareShow awaits async listeners, still sends prepareComplete on error, and degrades on legacy preloads', async () => {
+  const events = new Map()
+  const calls = []
+  const facade = {
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: (name, fn) => { events.set(name, fn); return () => events.delete(name) },
+    submit: (method, payload) => {
+      calls.push({ method, payload })
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const { publicClient: api, dispose } = module.createBridgeConnection(facade)
+  try {
+    const seen = []
+    let releaseAsync
+    const off1 = api.lifecycle.onPrepareShow(async event => {
+      seen.push(['async', event.featureId, event.generation, event.entryCount, Object.isFrozen(event), 'prepareId' in event])
+      await new Promise(resolve => { releaseAsync = resolve })
+      seen.push(['async-done'])
+    })
+    const off2 = api.lifecycle.onPrepareShow(() => {
+      seen.push(['throwing'])
+      throw new Error('listener boom')
+    })
+    await api.ready
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, [{ method: 'lifecycle.prepareSubscribe', payload: null }])
+
+    events.get('lifecycle.prepareShow')({ prepareId: 'prep-42', featureId: 'clipboard', generation: 3, entryCount: 2 })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(calls.filter(c => c.method === 'lifecycle.prepareComplete').length, 0, 'prepareComplete waits for async listener')
+
+    releaseAsync()
+    await new Promise(resolve => setTimeout(resolve, 15))
+    assert.deepEqual(seen, [
+      ['async', 'clipboard', 3, 2, true, false],
+      ['throwing'],
+      ['async-done'],
+    ])
+    assert.deepEqual(calls.filter(c => c.method === 'lifecycle.prepareComplete'), [
+      { method: 'lifecycle.prepareComplete', payload: { prepareId: 'prep-42' } },
+    ])
+
+    // 最多允许 4 个监听器，超限抛 LIMIT_EXCEEDED
+    const off3 = api.lifecycle.onPrepareShow(() => {})
+    const off4 = api.lifecycle.onPrepareShow(() => {})
+    assert.throws(() => api.lifecycle.onPrepareShow(() => {}), error => error.code === 'LIMIT_EXCEEDED')
+    off1(); off2(); off3(); off4()
+  } finally {
+    dispose()
+  }
+
+  // 旧 Preload 拒绝 lifecycle.prepareShow 事件时降级为无害 no-op，不发送 prepareSubscribe
+  const legacyCalls = []
+  const legacyFacade = {
+    getReady: async () => ({ accepted: true }),
+    onClose: () => () => {},
+    onEvent: name => {
+      if (name === 'lifecycle.prepareShow') throw new TypeError('Invalid plugin event listener')
+      return () => {}
+    },
+    submit: (method, payload) => {
+      legacyCalls.push({ method, payload })
+      return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+    },
+  }
+  const legacy = module.createBridgeConnection(legacyFacade)
+  try {
+    const offLegacy = legacy.publicClient.lifecycle.onPrepareShow(() => {})
+    await legacy.publicClient.ready
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(legacyCalls, [])
+    offLegacy()
+  } finally {
+    legacy.dispose()
+  }
+})

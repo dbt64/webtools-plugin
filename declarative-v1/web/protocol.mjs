@@ -116,7 +116,7 @@ export function encodeMessage(message, direction) {
   exact(message, keys)
   if (keys.includes('requestId') && !validRequestId(message.requestId)) invalid()
   if (message.type === 'event') {
-    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'window.message', 'window.closed', 'clipboard.changed', 'ai.stream'].includes(message.event)) invalid()
+    if (!['tasks.trigger', 'subInput.change', 'search.result-selected', 'context.changed', 'lifecycle.changed', 'lifecycle.prepareShow', 'window.message', 'window.closed', 'clipboard.changed', 'ai.stream'].includes(message.event)) invalid()
     const payload = message.payload
     if (message.event === 'tasks.trigger') {
       exact(payload, ['code', 'executionId', 'scheduledAtMs'])
@@ -126,6 +126,12 @@ export function encodeMessage(message, direction) {
       exact(payload, ['phase', 'featureId', 'generation', 'entryCount'])
       if (!['enter', 'show', 'hide'].includes(payload.phase) || typeof payload.featureId !== 'string'
         || !payload.featureId.length || payload.featureId.length > 128
+        || !Number.isSafeInteger(payload.generation) || payload.generation < 1
+        || !Number.isSafeInteger(payload.entryCount) || payload.entryCount < 1) invalid()
+    } else if (message.event === 'lifecycle.prepareShow') {
+      exact(payload, ['prepareId', 'featureId', 'generation', 'entryCount'])
+      if (typeof payload.prepareId !== 'string' || !payload.prepareId.length || payload.prepareId.length > 128
+        || typeof payload.featureId !== 'string' || !payload.featureId.length || payload.featureId.length > 128
         || !Number.isSafeInteger(payload.generation) || payload.generation < 1
         || !Number.isSafeInteger(payload.entryCount) || payload.entryCount < 1) invalid()
     } else if (message.event === 'context.changed') {
