@@ -1,6 +1,6 @@
 {
   "name": "create-webtools-plugin",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "description": "Create independent WebTools Manifest v3 plugins",
   "type": "module",
   "engines": {

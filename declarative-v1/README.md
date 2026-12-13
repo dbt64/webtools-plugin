@@ -5,7 +5,7 @@
 This standalone SDK supports declarative Manifest v1 authoring, bounded Manifest v2 preflight, production Web/Node Manifest v3 authoring, and deterministic `.wtplugin` packing. Runtime v3 packing materializes the production dependency graph from npm or pnpm `node_modules`, including nested and scoped packages, native addons, and declared helper resources. WebTools validates the `.wtplugin` again at installation.
 
 ```sh
-npm install --save-dev webtools-plugin-sdk@1.18.0
+npm install --save-dev webtools-plugin-sdk@1.18.1
 ```
 
 Install the SDK as a production dependency for Node plugins that import it at runtime. Local SDK tarballs are also supported.
@@ -45,7 +45,7 @@ pnpm exec webtools-plugin create basic-plugin --host-version 0.1.0
 Then, from `basic-plugin/`, install the same local SDK tarball and use the generated scripts:
 
 ```powershell
-pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.18.0.tgz
+pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.18.1.tgz
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run validate
@@ -150,6 +150,6 @@ The browser client adds `lifecycle.ready`, `onInitialize`, `onEnter`, `onShow`, 
 
 P5 浏览器与媒体工作流接口、场景及资源行为：[使用指南](docs/p5-browser-media.md)。SDK 1.17.0 新增声明式悬浮窗、常驻剪贴板历史与事件流、活动窗口上下文、原生输入模拟、文件拖出与跨插件导航，需要配套新版宿主，详见 [前台手势与权限矩阵](docs/gesture-and-permissions.md)、[声明式悬浮窗配置指南](docs/declarative-floating-window.md)、[剪贴板事件流与活动窗口上下文指南](docs/clipboard-history-and-active-window.md) 与 [原生输入与跨插件导航安全指南](docs/native-input-and-navigation-safety.md)。SDK 1.18.0 新增 `lifecycle.onPrepareShow` 呈窗前有界准备屏障，允许有状态插件在窗口显示前完成增量同步以避免首帧旧数据跳变。
 
-## Toolchain compatibility (SDK 1.18.0)
+## Toolchain compatibility (SDK 1.18.1)
 
-Use the matching `create-webtools-plugin@1.18.0` and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.
+Use the matching `create-webtools-plugin@1.18.1` and development Node >=22.12. See [version and ABI compatibility](docs/version-compatibility.md) for Manifest v1/v3, minimum Host, optional APIs and native modules.

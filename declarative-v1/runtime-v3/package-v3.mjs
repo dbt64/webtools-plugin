@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import yauzl from 'yauzl'
-import { crc32V1, parseStrictJson } from '../runtime/manifest-v1.mjs'
+import { crc32, inflateRawSync } from 'node:zlib'
+import { parseStrictJson } from '../runtime/manifest-v1.mjs'
 import { ManifestV3ValidationError, LIMITS_V3, parseManifestV3 } from './manifest-v3.mjs'
 import { validatePngV1 } from '../runtime/png-v1.mjs'
 import { inspectPeArchitecture } from './pe-architecture.mjs'
@@ -8,7 +9,7 @@ import { inspectPeArchitecture } from './pe-architecture.mjs'
 const MANIFEST_NAME = 'manifest.json'
 const DOS_EOCD_SIZE = 22
 const ZIP64_LOCATOR_SIGNATURE = 0x07064b50
-const ZIP64_EXTRA_FIELD = 0x0001
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 const NATIVE_SIGNATURES = Object.freeze([
   Buffer.from([0x7f, 0x45, 0x4c, 0x46]), // ELF
   Buffer.from([0xfe, 0xed, 0xfa, 0xce]), Buffer.from([0xce, 0xfa, 0xed, 0xfe]), // Mach-O 32-bit
@@ -36,54 +37,124 @@ function checkEndRecord(bytes) {
   const count = bytes.readUInt16LE(offset + 10)
   const centralSize = bytes.readUInt32LE(offset + 12)
   const centralOffset = bytes.readUInt32LE(offset + 16)
-  if (disk !== 0 || centralDisk !== 0 || diskCount !== count || count === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff || centralOffset + centralSize !== offset) reject('UNSAFE_ARCHIVE')
+  if (disk !== 0 || centralDisk !== 0 || diskCount !== count || count === 0 || count === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff || centralOffset + centralSize !== offset) reject('UNSAFE_ARCHIVE')
   if (count > LIMITS_V3.entries) reject('PACKAGE_LIMIT_EXCEEDED')
+  return { count, centralOffset, end: offset }
 }
 
-async function openZip(bytes, strictEndRecord) {
-  if (strictEndRecord) checkEndRecord(bytes)
-  try {
-    return await yauzl.fromBufferPromise(bytes, { lazyEntries: true, strictFileNames: true, validateEntrySizes: true })
-  } catch {
-    reject('UNSAFE_ARCHIVE')
-  }
-}
-
-function checkEntryName(entry) {
-  const utf8 = Boolean(entry.generalPurposeBitFlag & 0x800)
+function decodeName(raw, flags) {
   let name
-  try {
-    if (utf8) name = new TextDecoder('utf-8', { fatal: true }).decode(entry.fileNameRaw)
-    else {
-      if (entry.fileNameRaw.some(byte => byte > 0x7f)) reject('UNSAFE_ARCHIVE')
-      name = entry.fileNameRaw.toString('ascii')
-    }
-  } catch (error) {
-      if (error instanceof ManifestV3ValidationError) throw error
-    reject('UNSAFE_ARCHIVE')
+  if (flags & 0x800) {
+    try { name = utf8.decode(raw) } catch { reject('UNSAFE_ARCHIVE') }
+    if (Buffer.byteLength(name) !== raw.length) reject('INVALID_PATH') // no stripped BOM
+  } else {
+    if (raw.some(byte => byte > 0x7f)) reject('UNSAFE_ARCHIVE')
+    name = raw.toString('ascii')
   }
-  if (!name || name !== entry.fileName || name.endsWith('/') || name !== name.normalize('NFC')) reject('INVALID_PATH')
+  if (yauzl.validateFileName(name)) reject('UNSAFE_ARCHIVE')
+  if (!name || name.length > LIMITS_V3.pathScalars || name.endsWith('/') || name.includes('\0') || name !== name.normalize('NFC')) reject('INVALID_PATH')
   return name
 }
 
-function checkEntryMetadata(entry, name) {
-  // Data descriptors are deliberately unsupported: the runtime archive profile
-  // requires local-header sizes and CRC to agree with the central directory.
-  const allowedFlags = 0x800 | (entry.compressionMethod === 8 ? 0x6 : 0)
-  if ((entry.generalPurposeBitFlag & ~allowedFlags) !== 0 || entry.isEncrypted() || ![0, 8].includes(entry.compressionMethod)) reject('UNSAFE_ARCHIVE')
-  if (entry.versionNeededToExtract > 20 || entry.extraFields.length || entry.fileComment) reject('UNSAFE_ARCHIVE')
-  const mode = (entry.externalFileAttributes >>> 16) & 0xf000
-  if ((mode !== 0 && mode !== 0x8000) || (entry.externalFileAttributes & 0x400) || (entry.externalFileAttributes & 0x58)) reject('UNSAFE_ARCHIVE')
-  if (!Number.isSafeInteger(entry.uncompressedSize) || !Number.isSafeInteger(entry.compressedSize) || entry.uncompressedSize < 0 || entry.compressedSize < 0) reject('UNSAFE_ARCHIVE')
-  if (entry.uncompressedSize > Math.max(1, entry.compressedSize) * LIMITS_V3.ratio) reject('PACKAGE_LIMIT_EXCEEDED')
-  for (const field of entry.extraFields) if (field.id === ZIP64_EXTRA_FIELD) reject('UNSAFE_ARCHIVE')
-  return name
+// The strict runtime profile uses single-disk ZIP32 only. All offsets and sizes
+// below are unsigned 16/32-bit fields; their sums are exact JS integers.
+function readDirectory(bytes) {
+  const { count, centralOffset, end } = checkEndRecord(bytes)
+  const entries = new Map()
+  const folded = new Set()
+  let cursor = centralOffset
+  let remaining = LIMITS_V3.expanded
+  for (let index = 0; index < count; index++) {
+    if (cursor + 46 > end || bytes.readUInt32LE(cursor) !== 0x02014b50) reject('UNSAFE_ARCHIVE')
+    const version = bytes.readUInt16LE(cursor + 6)
+    const flags = bytes.readUInt16LE(cursor + 8)
+    const method = bytes.readUInt16LE(cursor + 10)
+    const checksum = bytes.readUInt32LE(cursor + 16)
+    const compressed = bytes.readUInt32LE(cursor + 20)
+    const size = bytes.readUInt32LE(cursor + 24)
+    const length = bytes.readUInt16LE(cursor + 28)
+    const attrs = bytes.readUInt32LE(cursor + 38)
+    const local = bytes.readUInt32LE(cursor + 42)
+    const next = cursor + 46 + length
+    // Extra fields (including ZIP64), file comments and nonzero disk numbers are forbidden.
+    if (next > end || bytes.readUInt16LE(cursor + 30) || bytes.readUInt16LE(cursor + 32) || bytes.readUInt16LE(cursor + 34)) reject('UNSAFE_ARCHIVE')
+    const allowedFlags = 0x800 | (method === 8 ? 6 : 0)
+    if (version > 20 || (flags & ~allowedFlags) || (method !== 0 && method !== 8)) reject('UNSAFE_ARCHIVE')
+    const mode = (attrs >>> 16) & 0xf000
+    // Regular files only, without Unix special permissions or DOS device,
+    // directory, volume-label or reparse-point bits.
+    if ((mode !== 0 && mode !== 0x8000) || ((attrs >>> 16) & 0o7000) || (attrs & 0x458)) reject('UNSAFE_ARCHIVE')
+    if (size === 0xffffffff || compressed === 0xffffffff || (method === 0 && compressed !== size)) reject('UNSAFE_ARCHIVE')
+    const ratioLimit = Math.max(1, compressed) * LIMITS_V3.ratio
+    if (size > remaining || size > ratioLimit) reject('PACKAGE_LIMIT_EXCEEDED')
+    const raw = bytes.subarray(cursor + 46, next)
+    const name = decodeName(raw, flags)
+    const key = name.toLowerCase()
+    if (entries.has(name) || folded.has(key)) reject(entries.has(name) && name === MANIFEST_NAME ? 'UNSAFE_ARCHIVE' : 'INVALID_PATH')
+    folded.add(key)
+
+    const start = local + 30 + length
+    if (start + compressed > centralOffset || bytes.readUInt32LE(local) !== 0x04034b50
+      || bytes.readUInt16LE(local + 4) !== version || bytes.readUInt16LE(local + 6) !== flags
+      || bytes.readUInt16LE(local + 8) !== method || bytes.readUInt32LE(local + 14) !== checksum
+      || bytes.readUInt32LE(local + 18) !== compressed || bytes.readUInt32LE(local + 22) !== size
+      || bytes.readUInt16LE(local + 26) !== length || bytes.readUInt16LE(local + 28) !== 0
+      || !bytes.subarray(local + 30, start).equals(raw)) reject('UNSAFE_ARCHIVE')
+    entries.set(name, { local, start, end: start + compressed, method, checksum, size, ratioLimit })
+    remaining -= size
+    cursor = next
+  }
+  if (cursor !== end || !entries.has(MANIFEST_NAME)) reject('UNSAFE_ARCHIVE')
+  let previousEnd = 0
+  for (const entry of [...entries.values()].sort((a, b) => a.local - b.local)) {
+    if (entry.local < previousEnd) reject('UNSAFE_ARCHIVE')
+    previousEnd = entry.end
+  }
+  for (const name of folded) {
+    for (let i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) {
+      if (folded.has(name.slice(0, i))) reject('INVALID_PATH')
+    }
+  }
+  return entries
 }
 
-async function readEntry(zip, entry, maximum, strict = true) {
+function unpack(bytes, entry, cap) {
+  const maximum = Math.min(cap, entry.ratioLimit)
+  if (entry.size > maximum) reject('PACKAGE_LIMIT_EXCEEDED')
+  const compressed = bytes.subarray(entry.start, entry.end)
+  let content
+  if (entry.method === 0) {
+    content = Buffer.from(compressed)
+  } else {
+    // zlib requires a positive bound. A zero budget can only accept an empty stream.
+    let result
+    try {
+      result = inflateRawSync(compressed, { maxOutputLength: Math.max(1, maximum), info: true })
+    } catch (error) {
+      reject(error.code === 'ERR_BUFFER_TOO_LARGE' ? 'PACKAGE_LIMIT_EXCEEDED' : 'UNSAFE_ARCHIVE')
+    }
+    if (result.engine.bytesWritten !== compressed.length) reject('UNSAFE_ARCHIVE')
+    content = result.buffer
+  }
+  if (content.length > maximum) reject('PACKAGE_LIMIT_EXCEEDED')
+  if (content.length !== entry.size || crc32(content) !== entry.checksum) reject('UNSAFE_ARCHIVE')
+  return content
+}
+
+function manifestVersion(bytes) {
+  let parsed
+  try { parsed = parseStrictJson(utf8.decode(bytes), LIMITS_V3.depth) } catch { reject('INVALID_MANIFEST') }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Number.isInteger(parsed.manifestVersion)) reject('INVALID_MANIFEST')
+  if (![1, 2, 3].includes(parsed.manifestVersion)) reject('UNSUPPORTED_MANIFEST_VERSION')
+  return parsed.manifestVersion
+}
+
+// Version discovery must also accept legacy v1/v2 ZIP layouts. Only this path
+// uses yauzl. The strict runtime validator never opens an asynchronous stream.
+async function readLegacyManifest(zip, entry) {
   let header
   try { header = await zip.readLocalFileHeaderPromise(entry) } catch { reject('UNSAFE_ARCHIVE') }
-  if (!header.fileName.equals(entry.fileNameRaw) || header.compressionMethod !== entry.compressionMethod || header.generalPurposeBitFlag !== entry.generalPurposeBitFlag || (strict && (header.versionNeededToExtract !== entry.versionNeededToExtract || header.crc32 !== entry.crc32 || header.compressedSize !== entry.compressedSize || header.uncompressedSize !== entry.uncompressedSize || header.extraField.length !== 0))) reject('UNSAFE_ARCHIVE')
+  if (!header.fileName.equals(entry.fileNameRaw) || header.compressionMethod !== entry.compressionMethod || header.generalPurposeBitFlag !== entry.generalPurposeBitFlag) reject('UNSAFE_ARCHIVE')
   let stream
   try { stream = await zip.openReadStreamPromise(entry) } catch { reject('UNSAFE_ARCHIVE') }
   const chunks = []
@@ -93,9 +164,9 @@ async function readEntry(zip, entry, maximum, strict = true) {
     for await (const value of stream) {
       const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value)
       length += chunk.length
-      if (length > maximum) { stream.destroy(); reject('PACKAGE_LIMIT_EXCEEDED') }
+      if (length > LIMITS_V3.manifest) { stream.destroy(); reject('PACKAGE_LIMIT_EXCEEDED') }
       chunks.push(chunk)
-      crc = crc32V1(chunk, crc)
+      crc = crc32(chunk, crc)
     }
   } catch (error) {
     if (error instanceof ManifestV3ValidationError) throw error
@@ -106,45 +177,34 @@ async function readEntry(zip, entry, maximum, strict = true) {
   return Buffer.concat(chunks, length)
 }
 
-async function readManifest(source, strict = true) {
+async function probeManifestVersion(source) {
   const bytes = snapshot(source)
-  const zip = await openZip(bytes, strict)
+  let zip
   try {
+    zip = await yauzl.fromBufferPromise(bytes, { lazyEntries: true, strictFileNames: true, validateEntrySizes: true })
     if (!Number.isSafeInteger(zip.entryCount) || zip.entryCount < 1 || zip.entryCount > LIMITS_V3.entries) reject(zip.entryCount > LIMITS_V3.entries ? 'PACKAGE_LIMIT_EXCEEDED' : 'UNSAFE_ARCHIVE')
-    if (strict && zip.comment) reject('UNSAFE_ARCHIVE')
     let found
     let count = 0
     for await (const entry of zip.eachEntry()) {
       count++
       if (entry.fileName === MANIFEST_NAME) {
         if (found || entry.uncompressedSize > LIMITS_V3.manifest) reject(found ? 'UNSAFE_ARCHIVE' : 'PACKAGE_LIMIT_EXCEEDED')
-        if (strict) {
-          checkEntryName(entry)
-          if (entry.isEncrypted() || ![0, 8].includes(entry.compressionMethod) || entry.extraFields.some(field => field.id === ZIP64_EXTRA_FIELD)) reject('UNSAFE_ARCHIVE')
-        }
-        found = await readEntry(zip, entry, LIMITS_V3.manifest, strict)
+        found = await readLegacyManifest(zip, entry)
       }
     }
     if (count !== zip.entryCount || !found) reject('UNSAFE_ARCHIVE')
-    let parsed
-    try { parsed = parseStrictJson(new TextDecoder('utf-8', { fatal: true }).decode(found), LIMITS_V3.depth) } catch { reject('INVALID_MANIFEST') }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Number.isInteger(parsed.manifestVersion)) reject('INVALID_MANIFEST')
-    if (![1, 2, 3].includes(parsed.manifestVersion)) reject('UNSUPPORTED_MANIFEST_VERSION')
-    return { version: parsed.manifestVersion, bytes: found, archive: bytes }
+    return manifestVersion(found)
   } catch (error) {
     if (error instanceof ManifestV3ValidationError) throw error
     reject('UNSAFE_ARCHIVE')
   } finally {
-    zip.close()
+    zip?.close()
   }
 }
 
-function fileLimit(path, manifest, iconPaths) {
-  if (path === MANIFEST_NAME) return LIMITS_V3.manifest
-  if (manifest.dependencies.some(dependency => dependency.files.includes(path) && path.endsWith('/package.json'))) return LIMITS_V3.manifest
+function fileLimit(path, item, iconPaths, dependencyFiles) {
+  if (dependencyFiles.has(path)) return LIMITS_V3.manifest
   if (iconPaths.has(path)) return 2 * 1024 * 1024
-  const item = manifest.runtimeFiles.find(value => value.path === path)
-  if (!item) reject('INVENTORY_MISMATCH')
   if (item.role === 'web' && item.mediaType === 'text/html') return 16 * 1024 * 1024
   if (item.role === 'node-preload' || item.role === 'node-command') return LIMITS_V3.nodePreload
   return 512 * 1024 * 1024
@@ -157,9 +217,7 @@ function startsWithObviousHtmlDocument(data) {
   return /^(?:<!doctype\s+html\b|<html(?=[\s/>])|<script(?=[\s/>])|<head(?=[\s/>])|<body(?=[\s/>]))/.test(prefix)
 }
 
-function validateMagic(path, data, manifest, iconPaths) {
-  const item = manifest.runtimeFiles.find(value => value.path === path)
-  if (!item) return
+function validateMagic(path, data, manifest, iconPaths, item) {
   if (item.role === 'web' && item.mediaType !== 'text/html' && startsWithObviousHtmlDocument(data)) reject('UNSUPPORTED_FILE_TYPE')
   const nativeFile = ['native-addon', 'helper', 'library'].includes(item.role) || ['node', 'exe', 'dll'].includes(path.slice(path.lastIndexOf('.') + 1).toLowerCase())
   if (!nativeFile && NATIVE_SIGNATURES.some(signature => data.length >= signature.length && data.subarray(0, signature.length).equals(signature))) reject('UNSUPPORTED_FILE_TYPE')
@@ -184,75 +242,53 @@ function validateMagic(path, data, manifest, iconPaths) {
   if (item.mediaType === 'font/woff2' && (data.length < 4 || data.toString('ascii', 0, 4) !== 'wOF2')) reject('UNSUPPORTED_FILE_TYPE')
 }
 
-async function validateArchive(bytes, manifest, iconPaths, collectResources = false) {
-  const zip = await openZip(bytes, true)
-  try {
-    if (zip.comment || !Number.isSafeInteger(zip.entryCount) || zip.entryCount > LIMITS_V3.entries) reject(zip.entryCount > LIMITS_V3.entries ? 'PACKAGE_LIMIT_EXCEEDED' : 'UNSAFE_ARCHIVE')
-    const declared = new Set([MANIFEST_NAME, ...manifest.runtimeFiles.map(item => item.path)])
-    const dependencyManifests = new Map()
-    for (const dependency of manifest.dependencies) {
-      const packagePath = dependency.files.find(path => (path === `node_modules/${dependency.name}/package.json` || path.endsWith(`/node_modules/${dependency.name}/package.json`))
-        && manifest.runtimeFiles.some(file => file.path === path && file.role === 'dependency' && file.mediaType === 'application/json'))
-      if (!packagePath || dependencyManifests.has(packagePath)) reject('INVENTORY_MISMATCH')
-      dependencyManifests.set(packagePath, dependency)
-    }
-    const seenNames = new Set()
-    const seenFolded = new Set()
-    let count = 0
-    let expanded = 0
-    const resources = []
-    for await (const entry of zip.eachEntry()) {
-      count++
-      const name = checkEntryMetadata(entry, checkEntryName(entry))
-      const folded = name.normalize('NFC').toLowerCase()
-      if (seenNames.has(name) || seenFolded.has(folded)) reject('INVALID_PATH')
-      seenNames.add(name); seenFolded.add(folded)
-      if (!declared.has(name)) reject('INVENTORY_MISMATCH')
-      const cap = fileLimit(name, manifest, iconPaths)
-      if (entry.uncompressedSize > cap) reject('PACKAGE_LIMIT_EXCEEDED')
-      if (expanded + entry.uncompressedSize > LIMITS_V3.expanded) reject('PACKAGE_LIMIT_EXCEEDED')
-      const content = await readEntry(zip, entry, cap)
-      expanded += content.length
-      if (expanded > LIMITS_V3.expanded) reject('PACKAGE_LIMIT_EXCEEDED')
-      validateMagic(name, content, manifest, iconPaths)
-      const dependency = dependencyManifests.get(name)
-      if (dependency) {
-        let metadata
-        try { metadata = parseStrictJson(new TextDecoder('utf-8', { fatal: true }).decode(content), 16) }
-        catch { reject('INVENTORY_MISMATCH') }
-        if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)
-          || metadata.name !== dependency.name || metadata.version !== dependency.version) reject('INVENTORY_MISMATCH')
-      }
-      if (collectResources && name !== MANIFEST_NAME) {
-        const item = manifest.runtimeFiles.find(value => value.path === name)
-        if (!item) reject('INVENTORY_MISMATCH')
-        resources.push({ canonicalPath: name, mimeType: item.mediaType, size: content.length, bytes: content })
-      }
-    }
-    if (count !== zip.entryCount || seenNames.size !== declared.size || [...declared].some(name => !seenNames.has(name))) reject('INVENTORY_MISMATCH')
-    for (const path of seenNames) {
-      const parts = path.split('/')
-      for (let index = 1; index < parts.length; index++) if (seenNames.has(parts.slice(0, index).join('/'))) reject('INVALID_PATH')
-    }
-    return collectResources ? { expandedSize: expanded, resources } : undefined
-  } catch (error) {
-    if (error instanceof ManifestV3ValidationError) throw error
-    reject('UNSAFE_ARCHIVE')
-  } finally {
-    zip.close()
+function validateArchive(bytes, entries, manifest, manifestSize, iconPaths, collectResources) {
+  const inventory = new Map(manifest.runtimeFiles.map(item => [item.path, item]))
+  const dependencyFiles = new Set()
+  const dependencyManifests = new Map()
+  for (const dependency of manifest.dependencies) {
+    for (const path of dependency.files) if (path.endsWith('/package.json')) dependencyFiles.add(path)
+    const packagePath = dependency.files.find(path => (path === `node_modules/${dependency.name}/package.json` || path.endsWith(`/node_modules/${dependency.name}/package.json`))
+      && inventory.get(path)?.role === 'dependency' && inventory.get(path).mediaType === 'application/json')
+    if (!packagePath || dependencyManifests.has(packagePath)) reject('INVENTORY_MISMATCH')
+    dependencyManifests.set(packagePath, dependency)
   }
+  let expanded = manifestSize
+  const resources = []
+  for (const [name, entry] of entries) {
+    if (name === MANIFEST_NAME) continue
+    const item = inventory.get(name)
+    if (!item) reject('INVENTORY_MISMATCH')
+    const cap = Math.min(fileLimit(name, item, iconPaths, dependencyFiles), LIMITS_V3.expanded - expanded)
+    const content = unpack(bytes, entry, cap)
+    expanded += content.length
+    validateMagic(name, content, manifest, iconPaths, item)
+    const dependency = dependencyManifests.get(name)
+    if (dependency) {
+      let metadata
+      try { metadata = parseStrictJson(new TextDecoder('utf-8', { fatal: true }).decode(content), 16) }
+      catch { reject('INVENTORY_MISMATCH') }
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)
+        || metadata.name !== dependency.name || metadata.version !== dependency.version) reject('INVENTORY_MISMATCH')
+    }
+    if (collectResources) resources.push({ canonicalPath: name, mimeType: item.mediaType, size: content.length, bytes: content })
+  }
+  if (entries.size !== inventory.size + 1) reject('INVENTORY_MISMATCH')
+  return { expandedSize: expanded, resources }
 }
 
 async function validatePackageV3Core(source, hostVersion, hostCompatibility, collectResources) {
-  const parsedArchive = await readManifest(source, true)
-  if (parsedArchive.version !== 3) reject('UNSUPPORTED_MANIFEST_VERSION')
-  const normalized = parseManifestV3(parsedArchive.bytes, hostVersion, hostCompatibility)
+  const archive = snapshot(source)
+  const entries = readDirectory(archive)
+  const bytes = unpack(archive, entries.get(MANIFEST_NAME), LIMITS_V3.manifest)
+  if (manifestVersion(bytes) !== 3) reject('UNSUPPORTED_MANIFEST_VERSION')
+  const normalized = parseManifestV3(bytes, hostVersion, hostCompatibility)
   const iconPaths = new Set(normalized.manifest.features.filter(feature => feature.icon?.kind === 'asset').map(feature => feature.icon.path))
-  const archiveResult = await validateArchive(parsedArchive.archive, normalized.manifest, iconPaths, collectResources)
+  const archiveResult = validateArchive(archive, entries, normalized.manifest, bytes.length, iconPaths, collectResources)
   const result = {
     manifest: normalized.manifest,
-    hash: createHash('sha256').update(parsedArchive.archive).digest('hex'),
-    size: parsedArchive.archive.byteLength,
+    hash: createHash('sha256').update(archive).digest('hex'),
+    size: archive.byteLength,
     runtimeSupport: 'runtime-v3',
   }
   return collectResources
@@ -261,11 +297,11 @@ async function validatePackageV3Core(source, hostVersion, hostCompatibility, col
 }
 
 export async function readManifestVersionV3(source) {
-  return (await readManifest(source, false)).version
+  return probeManifestVersion(source)
 }
 
 export async function readIncomingManifestVersion(source) {
-  return (await readManifest(source, false)).version
+  return probeManifestVersion(source)
 }
 
 export async function validatePackageV3(source, hostVersion, hostCompatibility) {
