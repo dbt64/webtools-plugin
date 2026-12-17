@@ -55,6 +55,8 @@ export interface WebToolsConnection {
     readonly ready: Promise<void>
     onInitialize(listener: () => void): () => void
     onEnter(listener: (event: PluginLifecycleEvent) => void): () => void
+    /** Call after asynchronous startup and all first-show listeners have been registered. */
+    markInitialized(): Promise<void>
     onPrepareShow(listener: (event: PluginPrepareShowEvent) => void | Promise<void>): () => void
     onShow(listener: (event: PluginLifecycleEvent) => void): () => void
     onHide(listener: (event: PluginLifecycleEvent) => void): () => void

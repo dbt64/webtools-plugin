@@ -106,6 +106,7 @@ export type CapabilityRequest =
   | { method: 'host.redirect'; payload: HostRedirectInput }
   | { method: 'lifecycle.subscribe'; payload: null }
   | { method: 'lifecycle.prepareSubscribe'; payload: null }
+  | { method: 'lifecycle.prepareSkip'; payload: null }
   | { method: 'lifecycle.prepareComplete'; payload: { prepareId: string } }
   | { method: 'context.current' | 'context.activeWindow' | 'context.currentFolder' | 'context.currentBrowserUrl'; payload: null }
   | { method: 'shortcuts.current'; payload: null }

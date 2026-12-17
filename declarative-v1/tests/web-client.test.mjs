@@ -210,6 +210,33 @@ test('clipboard.onChange rolls back on subscribe failure and retries cleanly on 
   }
 })
 
+test('markInitialized is explicit, idempotent and never bypasses an async prepare listener', async () => {
+  for (const mode of ['empty', 'subscribed', 'legacy']) {
+    const calls = []
+    const { publicClient: api, dispose } = module.createBridgeConnection({
+      getReady: async () => ({ accepted: true }),
+      onClose: () => () => {},
+      onEvent: () => () => {},
+      submit(method, payload) {
+        calls.push({ method, payload })
+        if (mode === 'legacy') throw new Error('unknown method')
+        return { response: Promise.resolve({ ok: true, result: null }), cancel() {} }
+      },
+    })
+    try {
+      await api.ready
+      await new Promise(resolve => setImmediate(resolve))
+      assert.deepEqual(calls, [])
+      if (mode === 'subscribed') api.lifecycle.onPrepareShow(async () => {})
+      await Promise.all([api.lifecycle.markInitialized(), api.lifecycle.markInitialized()])
+      assert.deepEqual(calls, [{
+        method: mode === 'subscribed' ? 'lifecycle.prepareSubscribe' : 'lifecycle.prepareSkip',
+        payload: null,
+      }])
+    } finally { dispose() }
+  }
+})
+
 test('lifecycle.onPrepareShow awaits async listeners, still sends prepareComplete on error, and degrades on legacy preloads', async () => {
   const events = new Map()
   const calls = []

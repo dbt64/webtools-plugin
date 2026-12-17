@@ -39,6 +39,7 @@ export function createBridgeConnection(facade) {
   const lifecycleState = new Map()
   let lifecycleSubscription
   let prepareShowSubscription
+  let initialized
   let prepareShowEventsAvailable = false
   // 剪贴板订阅三端不变量（SDK 侧）：
   // I1. 只要本客户端存在监听者且同步成功，clipboardSubscribed === true 与宿主订阅态一致；
@@ -221,6 +222,13 @@ export function createBridgeConnection(facade) {
         return () => { active = false }
       },
       onEnter: listener => subscribeLifecycle('enter', listener),
+      markInitialized() {
+        // Only the plugin knows when async imports and first-show registration are complete.
+        return initialized ??= ready.then(async () => {
+          if (closed || !prepareShowEventsAvailable || eventListeners.get('lifecycle.prepareShow')?.size) return
+          await capability('lifecycle.prepareSkip', null)
+        }).catch(() => {}) // Older preloads keep their normal bounded wait.
+      },
       onPrepareShow(listener) {
         if (typeof listener !== 'function') throw new TypeError('Invalid lifecycle listener')
         if (closed) return () => {}
