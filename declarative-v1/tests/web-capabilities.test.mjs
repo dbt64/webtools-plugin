@@ -417,7 +417,7 @@ test('files.trash, files.getIcon, and storage.secrets validate payloads and resu
   const { readFile } = await import('node:fs/promises')
   const { CAPABILITIES_V3 } = await import('../runtime-v3/manifest-v3.mjs')
   const schemaV3 = JSON.parse(await readFile(new URL('../manifest.schema.v3.json', import.meta.url), 'utf8'))
-  assert.equal(CAPABILITIES_V3.length, 26)
+  assert.equal(CAPABILITIES_V3.length, 27)
   assert.deepEqual([...CAPABILITIES_V3].sort(), [...schemaV3.$defs.capability.enum].sort())
 
   const calls = []

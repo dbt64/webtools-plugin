@@ -20,7 +20,7 @@ export const LIMITS_V3 = Object.freeze({
 
 export const CAPABILITIES_V3 = Object.freeze([
   'plugin.config.read', 'plugin.config.write', 'plugin.storage.read',
-  'plugin.storage.write', 'plugin.storage.secrets', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'plugin.navigation', 'clipboard.current.read', 'clipboard.history.read', 'system.file.select', 'system.file.drag', 'system.path.open', 'system.file.trash', 'system.file.icon', 'system.notification', 'system.input.paste', 'system.input.simulate', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
+  'plugin.storage.write', 'plugin.storage.secrets', 'external.open', 'clipboard.write', 'clipboard.read', 'sharedAI.complete', 'plugin.window.manage', 'plugin.navigation', 'clipboard.current.read', 'clipboard.history.read', 'system.file.select', 'system.file.save', 'system.file.drag', 'system.path.open', 'system.file.trash', 'system.file.icon', 'system.notification', 'system.input.paste', 'system.input.simulate', 'system.screen.capture', 'plugin.tasks', 'system.browser.automation', 'system.media.image', 'system.media.transcode',
 ])
 const ROLES = new Set(['web', 'node-preload', 'node-command', 'dependency', 'native-addon', 'helper', 'library', 'resource'])
 const MEDIA = new Set([
@@ -285,7 +285,7 @@ function validateWindowFilter(value) {
 }
 
 function validateFeature(value, id, filesByPath, requestedCapabilities, runtimeKind) {
-  object(value, ['id', 'title', 'entry'], ['description', 'commands', 'icon', 'acceptedContexts', 'windowFilter', 'requiredCapabilities', 'presentation', 'mcpTool'])
+  object(value, ['id', 'title', 'entry'], ['description', 'commands', 'icon', 'acceptedContexts', 'windowFilter', 'requiredCapabilities', 'optionalCapabilities', 'presentation', 'mcpTool'])
   if (typeof value.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value.id) || value.id.length > 64) reject('INVALID_FIELD')
   const title = string(value.title, 1, 80)
   const feature = { id: value.id, title }
@@ -320,7 +320,10 @@ function validateFeature(value, id, filesByPath, requestedCapabilities, runtimeK
   }
   const required = validateCapabilities(value.requiredCapabilities ?? [])
   if (required.some(capability => !requestedCapabilities.includes(capability))) reject('INVALID_CAPABILITY')
+  const optional = validateCapabilities(value.optionalCapabilities ?? [])
+  if (optional.some(capability => !requestedCapabilities.includes(capability) || required.includes(capability))) reject('INVALID_CAPABILITY')
   feature.requiredCapabilities = Object.freeze(required)
+  feature.optionalCapabilities = Object.freeze(optional)
   if (value.acceptedContexts !== undefined) {
     const contexts = array(value.acceptedContexts, 4).map(context => {
       object(context, ['type', 'sources'], ['extensions', 'minItems', 'maxItems', 'textMatch'])

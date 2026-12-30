@@ -5,7 +5,7 @@
 This standalone SDK supports declarative Manifest v1 authoring, bounded Manifest v2 preflight, production Web/Node Manifest v3 authoring, and deterministic `.wtplugin` packing. Runtime v3 packing materializes the production dependency graph from npm or pnpm `node_modules`, including nested and scoped packages, native addons, and declared helper resources. WebTools validates the `.wtplugin` again at installation.
 
 ```sh
-npm install --save-dev webtools-plugin-sdk@1.19.0
+npm install --save-dev webtools-plugin-sdk@1.21.0
 ```
 
 Install the SDK as a production dependency for Node plugins that import it at runtime. Local SDK tarballs are also supported.
@@ -19,6 +19,27 @@ Web plugins use `connectWebTools().config.get()` and `.config.set(key, value)`. 
 Manager can edit an installed, disabled plugin without starting its runtime or granting runtime access. Existing v3 packages without a descriptor remain loadable, with config capabilities unavailable. v1 settings/data are retained independently. Schema/value incompatibility preserves the old file; explicit Manager reset confirms recovery and saves one latest raw-byte backup. Default reads do not create files. The Host install-time package validator remains final authority.
 
 See the bundled [P4 API guide](docs/p4-api-guide.md) for lifecycle, window and desktop API examples, and the [plugin storage guide](docs/plugin-storage-guide.md) for JSON data, files, backups, permissions, and retention rules.
+
+### Optional feature capabilities & controlled TXT export (1.21.0)
+
+- Manifest v3 features accept an optional `optionalCapabilities` array (must be a subset of top-level `requestedCapabilities` and disjoint from `requiredCapabilities`). Missing optional grants never block launching a feature whose `requiredCapabilities` are satisfied; each call still enforces declaration, top-level request, live grant, runtime validity, and foreground gesture.
+- Web clients can query live feature capability state via `connectWebTools().host.capabilities()` (`{ required, optional, granted, supportedMethods }`) without breaking legacy `host.info()`.
+- Controlled TXT export is exposed via `connectWebTools().files?.saveText({ text, suggestedName? })` under minimal capability `system.file.save` (UTF-8 up to 8 MiB within the 16 MiB bridge envelope; returns `{ status: 'saved', bytesWritten } | { status: 'cancelled' } | { status: 'failed', code }` with no filesystem paths).
+
+### Native region capture & Node Command capabilities (1.20.0)
+
+Manifest v3 Node plugins granted `system.screen.capture` can invoke the Host's native Per-Monitor DPI v2 region picker:
+
+- **Web SDK (Node Runtime window)**:
+  - `connection.system.captureRegion(options?: { hidePluginWindow?: boolean }, callOptions?: WebToolsCallOptions): Promise<CaptureRegionResult>`
+  - `connection.system.releaseCapture(captureId: string, callOptions?: WebToolsCallOptions): Promise<void>`
+- **Node Command SDK**:
+  - `invocation.webtools.system?.captureRegion?.(options)` / `releaseCapture?.(captureId)` (requires `system.screen.capture`)
+  - `invocation.webtools.system?.notify?.(title, body)` (requires `system.notification`)
+  - `invocation.webtools.host?.redirect?.(input)` (requires `plugin.navigation`)
+  - `invocation.getRemainingBudgetMs?.()` returns the Host-supplied monotonic remaining budget (ms) for trimming heavy post-capture workloads (e.g. 4K OCR).
+
+`CaptureRegionResult` is either `{ status: 'cancelled' }` (normal user cancellation via Esc/right-click/focus loss) or `{ status: 'captured', captureId, filePath, width, height }`. The Host owns temporary PNG creation and cleanup; plugins must call `releaseCapture(captureId)` once done reading `filePath` (never pass arbitrary file paths). Pure Web Runtime plugins do not receive arbitrary local file read access and therefore receive `NOT_AVAILABLE` when calling `captureRegion`. Legacy Hosts without region capture support return `NOT_AVAILABLE` (never silently falling back to full-screen `captureScreen`).
 
 ### Per-Feature global shortcut (1.12.0)
 
@@ -45,7 +66,7 @@ pnpm exec webtools-plugin create basic-plugin --host-version 0.1.0
 Then, from `basic-plugin/`, install the same local SDK tarball and use the generated scripts:
 
 ```powershell
-pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.19.0.tgz
+pnpm add --save-dev --ignore-scripts file:..\..\artifacts\webtools-plugin-sdk-1.21.0.tgz
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run validate

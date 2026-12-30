@@ -7,12 +7,20 @@ export interface PluginRuntimePaths {
 /** Resolve stable package resources and per-plugin writable data from a Node Plugin preload. */
 export declare function getPluginPaths(preloadDirectory: string): PluginRuntimePaths
 
+export type CaptureRegionOptions = import('./web/capability-methods.mjs').CaptureRegionOptions
+export type CaptureRegionCapturedResult = import('./web/capability-methods.mjs').CaptureRegionCapturedResult
+export type CaptureRegionCancelledResult = import('./web/capability-methods.mjs').CaptureRegionCancelledResult
+export type CaptureRegionResult = import('./web/capability-methods.mjs').CaptureRegionResult
+export type HostRedirectInput = import('./web/capability-methods.mjs').HostRedirectInput
+
 export interface CommandInvocation {
   /** Present for scheduled invocations; a resolved handler records success, a thrown error records failure. */
   readonly task?: Readonly<import('./web/protocol.mjs').ScheduledTrigger>
   readonly resultTarget?: 'super-panel'
   readonly context: import('./web/invocation-context.mjs').InvocationContext | null
   readonly signal: AbortSignal
+  /** Host-supplied remaining execution budget in milliseconds (monotonic within this process), or null when unavailable. */
+  readonly getRemainingBudgetMs?: () => number | null
   readonly webtools: {
     readonly context: {
       current(): Promise<CommandInvocation['context']>
@@ -37,7 +45,15 @@ export interface CommandInvocation {
         import(backup: { readonly format: 'webtools-plugin-storage'; readonly version: 1; readonly pluginId: string; readonly exportedAt: string; readonly data: Readonly<Record<string, import('./web/protocol.mjs').JsonValue>>; readonly files: readonly { readonly path: string; readonly data: string }[] }): Promise<null>
       }
     }
-    readonly system?: { readonly image: { transform(input: Omit<import('./web/capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> } }
+    readonly system?: {
+      readonly image?: { transform(input: Omit<import('./web/capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }
+      readonly captureRegion?: (options?: CaptureRegionOptions) => Promise<CaptureRegionResult>
+      readonly releaseCapture?: (captureId: string) => Promise<null>
+      readonly notify?: (title: string, body?: string) => Promise<null>
+    }
+    readonly host?: {
+      readonly redirect?: (input: HostRedirectInput) => Promise<null>
+    }
     readonly ai?: { complete(input: { prompt: string }): Promise<{ text: string }> }
     readonly clipboard?: { writeText(text: string): Promise<null> }
     /** HTTP(S) only, requires the declared/granted capability and one-use user activation. */

@@ -1,5 +1,5 @@
 export type RuntimeFileRole = 'web' | 'node-preload' | 'node-command' | 'dependency' | 'native-addon' | 'helper' | 'library' | 'resource'
-export type PluginCapabilityV3 = 'plugin.config.read' | 'plugin.config.write' | 'plugin.storage.read' | 'plugin.storage.write' | 'plugin.storage.secrets' | 'external.open' | 'clipboard.write' | 'clipboard.read' | 'sharedAI.complete' | 'plugin.window.manage' | 'plugin.navigation' | 'clipboard.current.read' | 'clipboard.history.read' | 'system.file.select' | 'system.file.drag' | 'system.path.open' | 'system.file.trash' | 'system.file.icon' | 'system.notification' | 'system.input.paste' | 'system.input.simulate' | 'system.screen.capture' | 'plugin.tasks' | 'system.browser.automation' | 'system.media.image' | 'system.media.transcode'
+export type PluginCapabilityV3 = 'plugin.config.read' | 'plugin.config.write' | 'plugin.storage.read' | 'plugin.storage.write' | 'plugin.storage.secrets' | 'external.open' | 'clipboard.write' | 'clipboard.read' | 'sharedAI.complete' | 'plugin.window.manage' | 'plugin.navigation' | 'clipboard.current.read' | 'clipboard.history.read' | 'system.file.select' | 'system.file.save' | 'system.file.drag' | 'system.path.open' | 'system.file.trash' | 'system.file.icon' | 'system.notification' | 'system.input.paste' | 'system.input.simulate' | 'system.screen.capture' | 'plugin.tasks' | 'system.browser.automation' | 'system.media.image' | 'system.media.transcode'
 export type RuntimeMediaType = 'text/html' | 'text/javascript' | 'text/css' | 'application/json' | 'application/wasm' | 'image/png' | 'image/jpeg' | 'image/webp' | 'font/woff2' | 'application/octet-stream'
 export interface RuntimeFileV3 { readonly path: string; readonly role: RuntimeFileRole; readonly mediaType: RuntimeMediaType; readonly dependency?: string }
 export interface PluginDependencyV3 { readonly name: string; readonly version: string; readonly files: readonly string[] }
@@ -39,6 +39,7 @@ export interface PluginFeatureV3 {
   readonly presentation?: FeaturePresentationV3
   readonly mcpTool?: Readonly<{ inputSchema: Readonly<Record<string, unknown>>; outputSchema?: Readonly<Record<string, unknown>> }>
   readonly requiredCapabilities: readonly PluginCapabilityV3[]
+  readonly optionalCapabilities: readonly PluginCapabilityV3[]
   readonly acceptedContexts: readonly AcceptedContextV3[]
   readonly windowFilter?: WindowFilterV3
   readonly icon?: Readonly<{ kind: 'host'; key: 'sparkles' | 'document' | 'globe' | 'translate' }> | Readonly<{ kind: 'asset'; path: string }>

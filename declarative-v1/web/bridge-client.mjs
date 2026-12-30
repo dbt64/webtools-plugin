@@ -196,9 +196,17 @@ export function createBridgeConnection(facade) {
       if (result === null) return null
       return Object.freeze({ ...result, ...(result.rect && typeof result.rect === 'object' ? { rect: Object.freeze({ ...result.rect }) } : {}) })
     }
-    if (method === 'context.current' || method === 'system.getCursorPoint' || method === 'system.getPixelColor' || method === 'files.getIcon') return result === null ? null : Object.freeze({ ...result })
+    if (method === 'context.current' || method === 'system.getCursorPoint' || method === 'system.getPixelColor' || method === 'system.captureRegion' || method === 'files.getIcon' || method === 'files.saveText') return result === null ? null : Object.freeze({ ...result })
     if (method === 'host.info') return Object.freeze({ ...result, supportedCapabilities: Object.freeze([...result.supportedCapabilities]) })
-    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.notify', 'clipboard.writeImage', 'clipboard.writeFiles', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.openPath', 'files.showInFolder', 'files.trash', 'files.startDrag', 'external.open', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'config.set', 'storage.set', 'storage.delete', 'storage.secrets.set', 'storage.secrets.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
+    if (method === 'host.capabilities') {
+      return Object.freeze({
+        required: Object.freeze([...result.required]),
+        optional: Object.freeze([...result.optional]),
+        granted: Object.freeze([...result.granted]),
+        supportedMethods: Object.freeze([...result.supportedMethods]),
+      })
+    }
+    return ['system.pasteText', 'system.pasteImage', 'system.pasteFiles', 'system.pasteClipboard', 'system.keyboardTap', 'system.typeText', 'system.mouseMove', 'system.mouseClick', 'system.notify', 'system.releaseCapture', 'clipboard.writeImage', 'clipboard.writeFiles', 'clipboard.subscribe', 'clipboard.unsubscribe', 'files.openPath', 'files.showInFolder', 'files.trash', 'files.startDrag', 'external.open', 'host.hideWindow', 'host.returnToLauncher', 'host.redirect', 'config.set', 'storage.set', 'storage.delete', 'storage.secrets.set', 'storage.secrets.delete', 'storage.files.write', 'storage.files.delete', 'storage.backup.import', 'clipboard.write', 'subInput.show', 'subInput.hide', 'subInput.setText', 'subInput.focus', 'subInput.releaseFocus', 'search.results.update', 'search.results.clear'].includes(method) ? undefined : result
   }
   const publicClient = Object.freeze({ ready,
     tasks: Object.freeze({
@@ -318,7 +326,7 @@ export function createBridgeConnection(facade) {
         }
       },
     }) } : {}),
-    ...(namespaces.includes('system') ? { system: Object.freeze({ media: Object.freeze({ transcode: (input, options) => capability('system.mediaTranscode', input, options) }), browser: Object.freeze({ open: (url, options) => capability('system.browserOpen', { url }, options), step: (input, options) => capability('system.browserStep', input, options), close: (id, options) => capability('system.browserClose', { id }, options) }), image: Object.freeze({ transform: (input, options) => capability('system.imageTransform', { quality: 85, ...input }, options) }), notify: (title, body = '', options) => capability('system.notify', { title, body }, options), pasteText: (text, options) => capability('system.pasteText', options?.mode === undefined ? { text } : { text, mode: options.mode }, options), pasteImage: (dataUrl, options) => capability('system.pasteImage', options?.mode === undefined ? { dataUrl } : { dataUrl, mode: options.mode }, options), pasteFiles: (paths, options) => capability('system.pasteFiles', options?.mode === undefined ? { paths } : { paths, mode: options.mode }, options), pasteClipboard: options => capability('system.pasteClipboard', options?.mode === undefined ? null : { mode: options.mode }, options), keyboardTap: (key, modifiers, options) => capability('system.keyboardTap', modifiers === undefined ? { key } : { key, modifiers }, options), typeText: (text, options) => capability('system.typeText', { text }, options), mouseMove: (x, y, options) => capability('system.mouseMove', { x, y }, options), mouseClick: (input, options) => capability('system.mouseClick', input === undefined ? null : input, options), getCursorPoint: options => capability('system.getCursorPoint', null, options), getPixelColor: (x, y, options) => capability('system.getPixelColor', { x, y }, options), getDisplays: options => capability('system.getDisplays', null, options), captureScreen: (input = {}, options) => capability('system.captureScreen', input, options) }) } : {}),
+    ...(namespaces.includes('system') ? { system: Object.freeze({ media: Object.freeze({ transcode: (input, options) => capability('system.mediaTranscode', input, options) }), browser: Object.freeze({ open: (url, options) => capability('system.browserOpen', { url }, options), step: (input, options) => capability('system.browserStep', input, options), close: (id, options) => capability('system.browserClose', { id }, options) }), image: Object.freeze({ transform: (input, options) => capability('system.imageTransform', { quality: 85, ...input }, options) }), notify: (title, body = '', options) => capability('system.notify', { title, body }, options), pasteText: (text, options) => capability('system.pasteText', options?.mode === undefined ? { text } : { text, mode: options.mode }, options), pasteImage: (dataUrl, options) => capability('system.pasteImage', options?.mode === undefined ? { dataUrl } : { dataUrl, mode: options.mode }, options), pasteFiles: (paths, options) => capability('system.pasteFiles', options?.mode === undefined ? { paths } : { paths, mode: options.mode }, options), pasteClipboard: options => capability('system.pasteClipboard', options?.mode === undefined ? null : { mode: options.mode }, options), keyboardTap: (key, modifiers, options) => capability('system.keyboardTap', modifiers === undefined ? { key } : { key, modifiers }, options), typeText: (text, options) => capability('system.typeText', { text }, options), mouseMove: (x, y, options) => capability('system.mouseMove', { x, y }, options), mouseClick: (input, options) => capability('system.mouseClick', input === undefined ? null : input, options), getCursorPoint: options => capability('system.getCursorPoint', null, options), getPixelColor: (x, y, options) => capability('system.getPixelColor', { x, y }, options), getDisplays: options => capability('system.getDisplays', null, options), captureScreen: (input = {}, options) => capability('system.captureScreen', input, options), captureRegion: (input = {}, options) => capability('system.captureRegion', input, options), releaseCapture: (captureId, options) => capability('system.releaseCapture', { captureId }, options) }) } : {}),
     ...(namespaces.includes('files') ? { files: Object.freeze({
       select: (input = {}, options) => {
         if (input?.mode === 'save') {
@@ -334,6 +342,11 @@ export function createBridgeConnection(facade) {
         if (input?.title !== undefined) payload.title = input.title
         return capability('files.select', payload, options)
       },
+      saveText: (input, options) => capability(
+        'files.saveText',
+        input?.suggestedName === undefined ? { text: input?.text } : { text: input.text, suggestedName: input.suggestedName },
+        options,
+      ),
       openPath: (path, options) => capability('files.openPath', { path }, options),
       showInFolder: (path, options) => capability('files.showInFolder', { path }, options),
       trash: (path, options) => capability('files.trash', { path }, options),
@@ -346,6 +359,7 @@ export function createBridgeConnection(facade) {
     }) } : {}),
     host: Object.freeze({
       info: options => capability('host.info', null, options),
+      capabilities: options => capability('host.capabilities', null, options),
       hideWindow: options => capability('host.hideWindow', null, options),
       returnToLauncher: options => capability('host.returnToLauncher', null, options),
       redirect: (input, options) => capability('host.redirect', input, options),

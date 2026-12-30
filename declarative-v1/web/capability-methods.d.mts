@@ -55,6 +55,36 @@ export type HostInfo = Readonly<{
   supportedCapabilities: readonly string[]
   isDarkColors: boolean
 }>
+export type HostCapabilitiesInfo = Readonly<{
+  required: readonly string[]
+  optional: readonly string[]
+  granted: readonly string[]
+  supportedMethods: readonly string[]
+}>
+export type SaveTextInput = {
+  readonly text: string
+  readonly suggestedName?: string
+}
+export type SaveTextFailureCode =
+  | 'DISK_FULL'
+  | 'ACCESS_DENIED'
+  | 'INVALID_TARGET'
+  | 'TARGET_CONFLICT'
+  | 'WRITE_FAILED'
+  | 'REPLACE_FAILED'
+  | 'ABORTED'
+export type SaveTextSavedResult = Readonly<{
+  status: 'saved'
+  bytesWritten: number
+}>
+export type SaveTextCancelledResult = Readonly<{
+  status: 'cancelled'
+}>
+export type SaveTextFailedResult = Readonly<{
+  status: 'failed'
+  code: SaveTextFailureCode
+}>
+export type SaveTextResult = SaveTextSavedResult | SaveTextCancelledResult | SaveTextFailedResult
 export type KnownSystemPathName = 'desktop' | 'downloads' | 'documents' | 'pictures' | 'music' | 'videos' | 'temp'
 export type AIModelInfo = Readonly<{
   id: string
@@ -79,6 +109,21 @@ export type HostRedirectInput = {
   featureId: string
   context?: RedirectContextInput
 }
+export type CaptureRegionOptions = {
+  /** Whether the Host should temporarily hide the calling plugin window during region selection. Defaults to true for window callers. */
+  readonly hidePluginWindow?: boolean
+}
+export type CaptureRegionCapturedResult = Readonly<{
+  status: 'captured'
+  captureId: string
+  filePath: string
+  width: number
+  height: number
+}>
+export type CaptureRegionCancelledResult = Readonly<{
+  status: 'cancelled'
+}>
+export type CaptureRegionResult = CaptureRegionCapturedResult | CaptureRegionCancelledResult
 export type CapabilityRequest =
   | { method: 'system.mediaTranscode'; payload: MediaTranscode }
   | { method: 'system.browserOpen'; payload: { url: string } }
@@ -102,7 +147,9 @@ export type CapabilityRequest =
   | { method: 'system.notify'; payload: { title: string; body: string } }
   | { method: 'system.getDisplays'; payload: null }
   | { method: 'system.captureScreen'; payload: { displayId?: string } }
-  | { method: 'host.info' | 'host.hideWindow' | 'host.returnToLauncher'; payload: null }
+  | { method: 'system.captureRegion'; payload: CaptureRegionOptions }
+  | { method: 'system.releaseCapture'; payload: { captureId: string } }
+  | { method: 'host.info' | 'host.capabilities' | 'host.hideWindow' | 'host.returnToLauncher'; payload: null }
   | { method: 'host.redirect'; payload: HostRedirectInput }
   | { method: 'lifecycle.subscribe'; payload: null }
   | { method: 'lifecycle.prepareSubscribe'; payload: null }
@@ -134,6 +181,7 @@ export type CapabilityRequest =
   | { method: 'clipboard.history'; payload: ClipboardHistoryQuery }
   | { method: 'clipboard.readHistoryImage'; payload: { seq: number; thumbnail?: boolean } }
   | { method: 'files.select'; payload: FilesSelectPayload }
+  | { method: 'files.saveText'; payload: SaveTextInput }
   | { method: 'files.openPath'; payload: { path: string } }
   | { method: 'files.showInFolder'; payload: { path: string } }
   | { method: 'files.trash'; payload: { path: string } }
@@ -152,5 +200,8 @@ export type CapabilityRequest =
   | { method: 'window.setAlwaysOnTop'; payload: { id: string; enabled: boolean } }
   | { method: 'window.postMessage'; payload: { targetId: string; data: JsonValue } }
 export declare const CAPABILITY_METHODS: readonly CapabilityRequest['method'][]
+export declare const SAVE_TEXT_MAX_BYTES: number
+export declare const SAVE_TEXT_FAILURE_CODES: readonly SaveTextFailureCode[]
+export declare function validateSuggestedTextFilename(name: unknown): void
 export declare function validateCapabilityRequest(method: string, payload: unknown): CapabilityRequest
 export declare function validateCapabilityResult(method: string, result: unknown): void

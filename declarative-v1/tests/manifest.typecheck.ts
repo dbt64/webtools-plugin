@@ -34,7 +34,7 @@ const validV3: PluginManifestV3 = {
   version: '1.0.0',
   api: { apiMajor: 1, minHostVersion: '0.1.0' },
   type: 'plugin',
-  requestedCapabilities: [],
+  requestedCapabilities: ['plugin.navigation', 'system.file.save'],
   runtime: { kind: 'node', preload: 'runtime/preload.cjs' },
   compatibility: { platforms: ['win32'], architectures: ['x64'] },
   features: [
@@ -42,6 +42,8 @@ const validV3: PluginManifestV3 = {
       id: 'inspect',
       title: 'Inspect',
       entry: { kind: 'node-command', module: 'commands/inspect.cjs' },
+      requiredCapabilities: [],
+      optionalCapabilities: ['plugin.navigation', 'system.file.save'],
       mcpTool: { inputSchema: { type: 'object' }, outputSchema: { type: 'object' } },
       windowFilter: { processNames: ['code.exe'], classNames: ['Chrome_WidgetWin_1'] },
     },

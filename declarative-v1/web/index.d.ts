@@ -23,12 +23,23 @@ export type MouseButton = import('./capability-methods.mjs').MouseButton
 export type CursorPoint = import('./capability-methods.mjs').CursorPoint
 export type PixelColorInfo = import('./capability-methods.mjs').PixelColorInfo
 export type HostInfo = import('./capability-methods.mjs').HostInfo
+export type HostCapabilitiesInfo = import('./capability-methods.mjs').HostCapabilitiesInfo
+export type SaveTextInput = import('./capability-methods.mjs').SaveTextInput
+export type SaveTextFailureCode = import('./capability-methods.mjs').SaveTextFailureCode
+export type SaveTextSavedResult = import('./capability-methods.mjs').SaveTextSavedResult
+export type SaveTextCancelledResult = import('./capability-methods.mjs').SaveTextCancelledResult
+export type SaveTextFailedResult = import('./capability-methods.mjs').SaveTextFailedResult
+export type SaveTextResult = import('./capability-methods.mjs').SaveTextResult
 export type KnownSystemPathName = import('./capability-methods.mjs').KnownSystemPathName
 export type AIModelInfo = import('./capability-methods.mjs').AIModelInfo
 export type AIStreamChunk = import('./capability-methods.mjs').AIStreamChunk
 export type FileDialogFilter = import('./capability-methods.mjs').FileDialogFilter
 export type RedirectContextInput = import('./capability-methods.mjs').RedirectContextInput
 export type HostRedirectInput = import('./capability-methods.mjs').HostRedirectInput
+export type CaptureRegionOptions = import('./capability-methods.mjs').CaptureRegionOptions
+export type CaptureRegionCapturedResult = import('./capability-methods.mjs').CaptureRegionCapturedResult
+export type CaptureRegionCancelledResult = import('./capability-methods.mjs').CaptureRegionCancelledResult
+export type CaptureRegionResult = import('./capability-methods.mjs').CaptureRegionResult
 export interface WebToolsCallOptions { readonly signal?: AbortSignal }
 export interface WebToolsPasteOptions extends WebToolsCallOptions { readonly mode?: PasteCallMode }
 export interface PluginSearchResult { readonly id: string; readonly title: string; readonly description?: string; readonly icon?: string }
@@ -105,7 +116,7 @@ export interface WebToolsConnection {
   readonly system?: {
     readonly media: { transcode(input: import('./capability-methods.mjs').MediaTranscode, options?: WebToolsCallOptions): Promise<{ path: string } | null> }
     readonly browser: { open(url: string, options?: WebToolsCallOptions): Promise<{ id: string }>; step(input: import('./capability-methods.mjs').BrowserStep, options?: WebToolsCallOptions): Promise<string | null>; close(id: string, options?: WebToolsCallOptions): Promise<void> }
-    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsPasteOptions): Promise<void>; pasteImage(dataUrl: string, options?: WebToolsPasteOptions): Promise<void>; pasteFiles(paths: string[], options?: WebToolsPasteOptions): Promise<void>; pasteClipboard(options?: WebToolsPasteOptions): Promise<void>; keyboardTap(key: string, modifiers?: KeyboardModifier[], options?: WebToolsCallOptions): Promise<void>; typeText(text: string, options?: WebToolsCallOptions): Promise<void>; mouseMove(x: number, y: number, options?: WebToolsCallOptions): Promise<void>; mouseClick(input?: { button?: MouseButton; double?: boolean }, options?: WebToolsCallOptions): Promise<void>; getCursorPoint(options?: WebToolsCallOptions): Promise<CursorPoint>; getPixelColor(x: number, y: number, options?: WebToolsCallOptions): Promise<PixelColorInfo>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string> }
+    readonly image: { transform(input: Omit<import('./capability-methods.mjs').ImageTransform, 'quality'> & { quality?: number }, options?: WebToolsCallOptions): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> }; notify(title: string, body?: string, options?: WebToolsCallOptions): Promise<void>; pasteText(text: string, options?: WebToolsPasteOptions): Promise<void>; pasteImage(dataUrl: string, options?: WebToolsPasteOptions): Promise<void>; pasteFiles(paths: string[], options?: WebToolsPasteOptions): Promise<void>; pasteClipboard(options?: WebToolsPasteOptions): Promise<void>; keyboardTap(key: string, modifiers?: KeyboardModifier[], options?: WebToolsCallOptions): Promise<void>; typeText(text: string, options?: WebToolsCallOptions): Promise<void>; mouseMove(x: number, y: number, options?: WebToolsCallOptions): Promise<void>; mouseClick(input?: { button?: MouseButton; double?: boolean }, options?: WebToolsCallOptions): Promise<void>; getCursorPoint(options?: WebToolsCallOptions): Promise<CursorPoint>; getPixelColor(x: number, y: number, options?: WebToolsCallOptions): Promise<PixelColorInfo>; getDisplays(options?: WebToolsCallOptions): Promise<readonly ScreenDisplayInfo[]>; captureScreen(input?: { displayId?: string }, options?: WebToolsCallOptions): Promise<string>; captureRegion(input?: CaptureRegionOptions, options?: WebToolsCallOptions): Promise<CaptureRegionResult>; releaseCapture(captureId: string, options?: WebToolsCallOptions): Promise<void> }
   readonly clipboard?: {
     readText(options?: WebToolsCallOptions): Promise<string>
     writeText(text: string, options?: WebToolsCallOptions): Promise<void>
@@ -120,6 +131,7 @@ export interface WebToolsConnection {
   readonly files?: {
     select(input: { mode: 'save'; defaultPath?: string; filters?: readonly FileDialogFilter[]; title?: string }, options?: WebToolsCallOptions): Promise<string | null>
     select(input?: { mode?: 'open'; kind?: 'file' | 'directory'; multiple?: boolean; filters?: readonly FileDialogFilter[]; title?: string }, options?: WebToolsCallOptions): Promise<string[]>
+    saveText(input: SaveTextInput, options?: WebToolsCallOptions): Promise<SaveTextResult>
     openPath(path: string, options?: WebToolsCallOptions): Promise<void>
     showInFolder(path: string, options?: WebToolsCallOptions): Promise<void>
     trash(path: string, options?: WebToolsCallOptions): Promise<void>
@@ -132,6 +144,7 @@ export interface WebToolsConnection {
   }
   readonly host: {
     info(options?: WebToolsCallOptions): Promise<HostInfo>
+    capabilities(options?: WebToolsCallOptions): Promise<HostCapabilitiesInfo>
     hideWindow(options?: WebToolsCallOptions): Promise<void>
     returnToLauncher(options?: WebToolsCallOptions): Promise<void>
     redirect(input: HostRedirectInput, options?: WebToolsCallOptions): Promise<void>

@@ -1,12 +1,17 @@
 import {
   connectWebTools,
+  type CaptureRegionOptions,
+  type CaptureRegionResult,
   type ClipboardHistoryEntry,
   type ClipboardHistoryPage,
   type CursorPoint,
+  type HostCapabilitiesInfo,
   type HostInfo,
   type PasteCallMode,
   type PixelColorInfo,
   type PluginPrepareShowEvent,
+  type SaveTextInput,
+  type SaveTextResult,
   type WebToolsConnection,
   type WebToolsError,
   type WindowContextInfo,
@@ -54,19 +59,25 @@ void connection.system?.mouseClick({ button: 'left', double: true })
 void connection.system?.mouseClick('left', { double: true })
 const cursorPromise: Promise<CursorPoint> | undefined = connection.system?.getCursorPoint()
 const pixelPromise: Promise<PixelColorInfo> | undefined = connection.system?.getPixelColor(10, 20)
-void [cursorPromise, pixelPromise]
+const regionOptions: CaptureRegionOptions = { hidePluginWindow: true }
+const regionPromise: Promise<CaptureRegionResult> | undefined = connection.system?.captureRegion(regionOptions, { signal: new AbortController().signal })
+const releaseCapturePromise: Promise<void> | undefined = connection.system?.releaseCapture('12345678-1234-4123-8123-123456789abc')
+void [cursorPromise, pixelPromise, regionPromise, releaseCapturePromise]
 void connection.files?.startDrag({ files: ['C:\\demo.txt'] })
 const openDialogPaths: Promise<string[]> | undefined = connection.files?.select({ mode: 'open', kind: 'file', multiple: true, filters: [{ name: 'Text', extensions: ['txt'] }], title: 'Open' })
 const saveDialogPath: Promise<string | null> | undefined = connection.files?.select({ mode: 'save', defaultPath: 'export.json', filters: [{ name: 'JSON', extensions: ['json'] }], title: 'Save' })
+const saveTextInput: SaveTextInput = { text: 'hello', suggestedName: 'ocr.txt' }
+const saveTextPromise: Promise<SaveTextResult> | undefined = connection.files?.saveText(saveTextInput)
 const revealPromise: Promise<void> | undefined = connection.files?.showInFolder('C:\\demo.txt')
 const trashPromise: Promise<void> | undefined = connection.files?.trash('C:\\demo.txt')
 const iconPromise: Promise<{ readonly dataUrl: string } | null> | undefined = connection.files?.getIcon('C:\\demo.txt')
 const knownPathPromise: Promise<string> | undefined = connection.files?.getKnownPath('downloads')
 const externalOpenPromise: Promise<void> | undefined = connection.external?.open('https://example.org')
-void [openDialogPaths, saveDialogPath, revealPromise, trashPromise, iconPromise, knownPathPromise, externalOpenPromise]
+void [openDialogPaths, saveDialogPath, saveTextPromise, revealPromise, trashPromise, iconPromise, knownPathPromise, externalOpenPromise]
 const hostInfoPromise: Promise<HostInfo> = connection.host.info()
+const hostCapabilitiesPromise: Promise<HostCapabilitiesInfo> = connection.host.capabilities()
 const isDarkColorsCheck: Promise<boolean> = hostInfoPromise.then(i => i.isDarkColors)
-void isDarkColorsCheck
+void [isDarkColorsCheck, hostCapabilitiesPromise]
 void connection.host.hideWindow()
 void connection.host.returnToLauncher()
 void connection.host.redirect({ pluginId: 'dev.example.demo', featureId: 'main' })

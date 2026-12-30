@@ -111,6 +111,7 @@ export interface PluginManifestV3 {
     mcpTool?: import('./runtime-v3/manifest-v3.mjs').PluginFeatureV3['mcpTool']
     windowFilter?: import('./runtime-v3/manifest-v3.mjs').WindowFilterV3
     requiredCapabilities?: PluginCapabilityV3[]
+    optionalCapabilities?: PluginCapabilityV3[]
   }>
   runtimeFiles: PluginRuntimeFileV3[]
   dependencies: PluginDependencyV3[]
