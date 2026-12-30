@@ -50,6 +50,9 @@ if (!version) die(`缺少版本号。当前 ${sdk.name}@${sdk.version}，例：n
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) die(`版本号不合法（需 semver）：${version}`)
 if (cmpSemver(version, sdk.version) <= 0) die(`新版本必须大于当前 ${sdk.version}，收到 ${version}`)
 
+// Validate npm-facing links before touching the version or publishing.
+sh('node scripts/check-sdk-readme.mjs')
+
 console.log(`${c.b}${sdk.name}${c.x}  ${sdk.version} ${c.y}→${c.x} ${c.g}${version}${c.x}${DRY ? `  ${c.d}(dry-run，不会落盘)${c.x}` : ''}`)
 if (DRY) warn('dry-run 模式：跳过写入，仅做只读校验')
 

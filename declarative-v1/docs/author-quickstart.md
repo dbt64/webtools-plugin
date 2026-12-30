@@ -2,7 +2,7 @@
 
 [返回作者指南](author-guide.md)
 
-准备 Windows 上的 WebTools，开发环境使用 **Node.js 22.12 或更高版本**。以下示例从 npm 安装生成器和 SDK。插件中心安装生成的 `.wtplugin`。
+准备 Windows 上的 WebTools，开发环境使用 **Node.js 22.12 或更高版本**。在 [webtools-plugin 仓库](https://github.com/dbt64/webtools-plugin) 根目录运行自带的生成器，然后在生成的项目中从 npm 安装 SDK。插件中心安装生成的 `.wtplugin`。
 
 ## 创建项目
 
@@ -11,7 +11,7 @@
 **npm**
 
 ```powershell
-npm exec --yes --package=create-webtools-plugin@1.19.0 -- create-webtools-plugin notes-demo --framework vanilla --runtime web --package-manager npm --yes
+node ./create-webtools-plugin/bin/create-webtools-plugin.mjs notes-demo --framework vanilla --runtime web --package-manager npm --yes
 cd notes-demo
 npm install
 ```
@@ -19,7 +19,7 @@ npm install
 **pnpm**
 
 ```powershell
-pnpm create webtools-plugin@1.19.0 notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
+node ./create-webtools-plugin/bin/create-webtools-plugin.mjs notes-demo --framework vanilla --runtime web --package-manager pnpm --yes
 cd notes-demo
 pnpm install
 ```

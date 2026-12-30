@@ -1,7 +1,16 @@
 {
   "name": "webtools-plugin-sdk",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dbt64/webtools-plugin.git",
+    "directory": "declarative-v1"
+  },
+  "homepage": "https://github.com/dbt64/webtools-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/dbt64/webtools-plugin/issues"
+  },
   "description": "Public SDK and authoring tools for WebTools Manifest v1 and v3 plugins",
   "type": "module",
   "packageManager": "pnpm@9.15.9",

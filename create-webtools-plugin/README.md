@@ -1,12 +1,14 @@
 # create-webtools-plugin
 
-Create an independent Manifest v3 WebTools plugin project.
+Run this command from the root of the [WebTools plugin repository](https://github.com/dbt64/webtools-plugin) to create an independent Manifest v3 project.
 
 ```powershell
-pnpm create webtools-plugin@1.21.0 my-plugin --framework vue --runtime web --yes
+node ./create-webtools-plugin/bin/create-webtools-plugin.mjs my-plugin --framework vue --runtime web --yes
 ```
 
-`create-webtools-plugin` is available from npm. For offline use, install the matching `create-webtools-plugin-1.21.0.tgz` from the developer tools and run `pnpm exec create-webtools-plugin`.
+The bundled generator needs no installation. To distribute it offline, run `pnpm pack` in the `create-webtools-plugin` directory. After installing that tarball locally, run `pnpm exec create-webtools-plugin my-plugin`.
+
+Use `pnpm create webtools-plugin@1.21.1 my-plugin` only if your configured registry hosts `create-webtools-plugin@1.21.1`. The public SDK package is distributed separately.
 
 Choose a Vanilla, Vue, React, or Svelte frontend and a Web or Node runtime. The generated project contains its own source, Vite configuration, Manifest, and build scripts; it has no imports from the WebTools repository.
 
@@ -16,6 +18,6 @@ The create package itself has no runtime dependencies. Its executable supports n
 
 ## Compatibility
 
-This release pairs with SDK 1.21.0 and requires development Node >=22.12. The generator includes src/toolchain.json and each generated project records webtools-toolchain.json. Tested target: Host 0.1.0 / Electron 44.4.5 / win32 x64 / native ABI 149. Pure JavaScript Node plugins omit nodeAbi; native modules must be rebuilt for the Host Electron ABI. Manifest v1/v3, API major 1 and wtplugin format 1 stay independent of the tool release. The SDK includes docs/version-compatibility.md.
+This release pairs with SDK 1.21.1 and requires development Node >=22.12. The generator includes src/toolchain.json and each generated project records webtools-toolchain.json. Tested target: Host 0.1.0 / Electron 44.4.5 / win32 x64 / native ABI 149. Pure JavaScript Node plugins omit nodeAbi; native modules must be rebuilt for the Host Electron ABI. Manifest v1/v3, API major 1 and wtplugin format 1 stay independent of the tool release. The SDK includes docs/version-compatibility.md.
 
 All four frameworks include a plugin window, host search with dynamic results, selected-file context and a child window. The Node starter also includes a selected-text command for Super Panel. See the generated README for instructions to try each feature in WebTools.
